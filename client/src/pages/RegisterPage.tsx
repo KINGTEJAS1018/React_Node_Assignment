@@ -1,0 +1,106 @@
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAppDispatch } from '../app/hooks';
+import { useRegisterMutation } from '../features/auth/authApi';
+import { setCredentials } from '../features/auth/authSlice';
+import { ApiErrorResponse } from '../types/api.types';
+import { validateEmail, validateName, validatePassword } from '../utils/validation';
+import { FormField } from '../components/molecules/FormField';
+import { Button } from '../components/atoms/Button';
+
+export const RegisterPage: React.FC = () => {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState<{
+    name?: string;
+    email?: string;
+    password?: string;
+  }>({});
+
+  const [register, { isLoading }] = useRegisterMutation();
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+
+  function validateAll(): boolean {
+    const nextErrors = {
+      name: validateName(name),
+      email: validateEmail(email),
+      password: validatePassword(password, 6),
+    };
+    setErrors(nextErrors);
+    return !nextErrors.name && !nextErrors.email && !nextErrors.password;
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!validateAll()) return;
+
+    try {
+      const result = await register({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+      }).unwrap();
+      dispatch(setCredentials(result));
+      navigate('/');
+    } catch (err) {
+      const details = (err as { data?: ApiErrorResponse })?.data?.error?.details;
+      if (details) {
+        const fieldErrors: { name?: string; email?: string; password?: string } = {};
+        details.forEach((d) => {
+          if (d.field === 'name') fieldErrors.name = d.message;
+          if (d.field === 'email') fieldErrors.email = d.message;
+          if (d.field === 'password') fieldErrors.password = d.message;
+        });
+        setErrors((prev) => ({ ...prev, ...fieldErrors }));
+      }
+    }
+  }
+
+  return (
+    <section className="card card-narrow">
+      <h1>Register</h1>
+      <form onSubmit={handleSubmit} noValidate>
+        <FormField
+          id="register-name"
+          label="Full Name"
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => setErrors((prev) => ({ ...prev, name: validateName(name) }))}
+          error={errors.name}
+          placeholder="Jane Doe"
+        />
+        <FormField
+          id="register-email"
+          label="Email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          onBlur={() => setErrors((prev) => ({ ...prev, email: validateEmail(email) }))}
+          error={errors.email}
+          placeholder="you@company.com"
+        />
+        <FormField
+          id="register-password"
+          label="Password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          onBlur={() =>
+            setErrors((prev) => ({ ...prev, password: validatePassword(password, 6) }))
+          }
+          error={errors.password}
+          placeholder="At least 6 characters"
+        />
+        <Button type="submit" disabled={isLoading}>
+          {isLoading ? 'Creating account...' : 'Create Account'}
+        </Button>
+      </form>
+      <p>
+        Already have an account? <Link to="/login">Login</Link>
+      </p>
+    </section>
+  );
+};
