@@ -1,6 +1,9 @@
 import { store } from '../app/store';
 import { authApi } from '../features/auth/authApi';
 import { healthApi } from '../features/health/healthApi';
+import { workflowsApi } from '../features/workflows/workflowsApi';
+import { requestsApi } from '../features/requests/requestsApi';
+import { usersApi } from '../features/users/usersApi';
 import { setToken, getToken } from '../utils/tokenHelper';
 
 describe('baseApi centralized token & error handling', () => {
@@ -46,5 +49,46 @@ describe('baseApi centralized token & error handling', () => {
       healthApi.endpoints.getHealth.initiate(undefined, { forceRefetch: true })
     );
     expect(res.data?.status).toBe('UP');
+  });
+
+  it('transforms workflows, requests, and users API responses', async () => {
+    global.fetch = jest.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (url.includes('/requests/my')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: [],
+            pagination: { page: 1, limit: 5, total: 0, totalPages: 1 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({ success: true, data: [] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as jest.Mock;
+
+    const wf = await store.dispatch(workflowsApi.endpoints.listWorkflows.initiate());
+    expect(wf.data).toEqual([]);
+
+    const reqs = await store.dispatch(requestsApi.endpoints.getMyRequests.initiate({}));
+    expect(reqs.data?.items).toEqual([]);
+
+    const mgrs = await store.dispatch(usersApi.endpoints.listManagers.initiate());
+    expect(mgrs.data).toEqual([]);
+
+    await store.dispatch(workflowsApi.endpoints.upsertWorkflow.initiate({ requestType: 'Leave', steps: [] }));
+    await store.dispatch(requestsApi.endpoints.getLeaveBalance.initiate());
+    await store.dispatch(requestsApi.endpoints.getRequestById.initiate('1'));
+    await store.dispatch(requestsApi.endpoints.createRequest.initiate({ type: 'Leave', reason: 'Test' }));
+    await store.dispatch(requestsApi.endpoints.withdrawRequest.initiate('1'));
+    await store.dispatch(usersApi.endpoints.listUsers.initiate({}));
+    await store.dispatch(usersApi.endpoints.updateUser.initiate({ id: '1', role: 'Admin' }));
+    await store.dispatch(usersApi.endpoints.getMyManagerRequests.initiate({}));
+    await store.dispatch(usersApi.endpoints.listManagerRequests.initiate({}));
+    await store.dispatch(usersApi.endpoints.createManagerRequest.initiate({ requestedManagerId: 'm1', reason: 'Test' }));
+    await store.dispatch(usersApi.endpoints.decideManagerRequest.initiate({ id: '1', decision: 'Approved' }));
   });
 });

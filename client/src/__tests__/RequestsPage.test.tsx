@@ -145,7 +145,10 @@ describe('RequestsPage', () => {
 
     fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2026-12-20' } });
     fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2026-12-21' } });
+    fireEvent.change(screen.getByLabelText('Reason / Details'), { target: { value: 'a' } });
+    fireEvent.blur(screen.getByLabelText('Reason / Details'));
     fireEvent.change(screen.getByLabelText('Reason / Details'), { target: { value: 'Short leave' } });
+    fireEvent.blur(screen.getByLabelText('Reason / Details'));
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
 
     fireEvent.change(screen.getByLabelText('Request Type'), {

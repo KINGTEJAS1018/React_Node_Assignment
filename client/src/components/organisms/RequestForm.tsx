@@ -82,13 +82,24 @@ export const RequestForm: React.FC<RequestFormProps> = ({
       payload.amount = Number(amount);
     }
 
-    await onSubmit(payload);
-    setReason('');
-    setStartDate('');
-    setEndDate('');
-    setExpenseDate('');
-    setCategory('');
-    setAmount('');
+    try {
+      await onSubmit(payload);
+      setReason('');
+      setStartDate('');
+      setEndDate('');
+      setExpenseDate('');
+      setCategory('');
+      setAmount('');
+    } catch (err) {
+      const details = (err as { data?: { error?: { details?: Array<{ field: string; message: string }> } } })?.data?.error?.details;
+      if (details) {
+        const fieldErrors: Record<string, string> = {};
+        details.forEach((d) => {
+          fieldErrors[d.field] = d.message;
+        });
+        setErrors((prev) => ({ ...prev, ...fieldErrors }));
+      }
+    }
   }
 
   return (
@@ -190,6 +201,19 @@ export const RequestForm: React.FC<RequestFormProps> = ({
         type="text"
         value={reason}
         onChange={(e) => setReason(e.target.value)}
+        onBlur={() => {
+          if (reason.trim().length < 3) {
+            setErrors((prev) => ({
+              ...prev,
+              reason: 'Reason must be at least 3 characters',
+            }));
+          } else {
+            setErrors((prev) => {
+              const { reason: _r, ...rest } = prev;
+              return rest;
+            });
+          }
+        }}
         error={errors.reason}
         placeholder="Provide brief details"
       />

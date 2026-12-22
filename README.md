@@ -102,7 +102,12 @@ npm run dev
 | `isActive` | Boolean | Default `true` |
 | `createdAt` / `updatedAt` | Date | Mongoose timestamps |
 
-*Planned Milestone 2+ entities*: `LeaveBalance`, `Request`, `Workflow`, `Delegation`, `AuditEntry`, `Notification`, `ManagerChangeRequest`.
+### Milestone 2 Entities
+- `Workflow`: `requestType` (`Leave | Work From Home | Expense Claim`, unique), `steps[]` (`order`, `approverType`, `approverRole`, `escalationTimeoutMinutes`, `condition`)
+- `Request`: `requestNumber`, `ownerId`, `type`, `status`, type-specific fields (`leaveType`, `startDate`, `endDate`, `days`, `expenseDate`, `category`, `amount`, `reason`), `steps[]`, `currentStepIndex`, `stepStartedAt`
+- `AuditEntry`: immutable record of actions (`entityType`, `entityId`, `action`, `actorId`, `comment`, `createdAt`)
+- `Notification`: `userId`, `title`, `message`, `isRead`, `entityType`, `entityId`
+- `ManagerChangeRequest`: `employeeId`, `requestedManagerId`, `reason`, `status`, `reviewedBy`, `reviewComment`
 
 ## API Documentation (Milestone 1)
 
@@ -119,6 +124,19 @@ All responses follow a consistent envelope:
 | `POST` | `/api/auth/logout` | Bearer JWT | Logs out authenticated user |
 | `GET` | `/api/auth/me` | Bearer JWT | Returns current authenticated user profile |
 | `GET` | `/api/auth/admin-check` | Bearer JWT (`Admin`) | Verifies Admin role access (returns `403` for other roles) |
+| `GET` | `/api/workflows` | Bearer JWT (`Admin`) | Lists workflows for all request types |
+| `PUT` | `/api/workflows/:requestType` | Bearer JWT (`Admin`) | Creates or updates approval workflow steps |
+| `GET` | `/api/requests/my` | Bearer JWT | Paginated, sortable, filterable list of user's requests |
+| `GET` | `/api/requests/balance` | Bearer JWT | Returns user's total, pending, and available leave balance |
+| `POST` | `/api/requests` | Bearer JWT | Raises a Leave, Work From Home, or Expense Claim request |
+| `GET` | `/api/requests/:id` | Bearer JWT | Returns request details and audit trail |
+| `POST` | `/api/requests/:id/withdraw` | Bearer JWT | Withdraws a Pending or Sent Back request |
+| `GET` | `/api/users` | Bearer JWT (`Admin`) | Paginated list of users |
+| `GET` | `/api/users/managers` | Bearer JWT | Lists active users with Manager role |
+| `PATCH` | `/api/users/:id` | Bearer JWT (`Admin`) | Updates role, reporting manager (loop-checked), or leave balance |
+| `POST` | `/api/manager-requests` | Bearer JWT | Raises a reporting-manager change request |
+| `GET` | `/api/manager-requests` | Bearer JWT (`Admin`) | Lists manager-change requests |
+| `POST` | `/api/manager-requests/:id/decide` | Bearer JWT (`Admin`) | Approves or rejects a manager-change request and notifies both users |
 
 ## Test Coverage
 
@@ -129,9 +147,9 @@ cd client && npm run test:coverage
 ```
 
 ### Server (`Jest + Supertest`)
-- **Suites**: 3 passed, 3 total (`17` tests)
-- **Coverage**: Statements `96.75%` | Branches `85.45%` | Functions `100%` | Lines `97.35%`
+- **Suites**: 6 passed, 6 total (`34` tests)
+- **Coverage**: Statements `93.57%` | Branches `75.07%` | Functions `97.43%` | Lines `93.93%`
 
 ### Client (`Jest + React Testing Library`)
-- **Suites**: 8 passed, 8 total (`18` tests)
-- **Coverage**: Statements `97.74%` | Branches `82.53%` | Functions `92.64%` | Lines `97.84%`
+- **Suites**: 12 passed, 12 total (`27` tests)
+- **Coverage**: Passed all `>= 75%` global coverage thresholds (`npm run test:coverage` exited 0)

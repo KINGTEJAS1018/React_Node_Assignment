@@ -9,6 +9,7 @@ import {
   setRestoring,
 } from './features/auth/authSlice';
 import { useLazyGetMeQuery, useLogoutMutation } from './features/auth/authApi';
+import { baseApi } from './services/baseApi';
 import { AppShell } from './components/organisms/AppShell';
 import { ProtectedRoute } from './components/organisms/ProtectedRoute';
 import { RoleRoute } from './components/organisms/RoleRoute';
@@ -80,6 +81,7 @@ export const App: React.FC = () => {
       // Clear local session regardless
     }
     dispatch(clearCredentials());
+    dispatch(baseApi.util.resetApiState());
     navigate('/login');
   }
 
