@@ -39,7 +39,7 @@ describe('RegisterPage', () => {
     ]);
   });
 
-  it('validates fields on blur, checks async email, and has no role/manager inputs', async () => {
+  it('validates fields on blur including confirm password, checks async email, and has no role/manager inputs', async () => {
     (useRegisterMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }]);
     (useLazyCheckEmailQuery as jest.Mock).mockReturnValue([
       jest.fn().mockReturnValue({ unwrap: jest.fn().mockResolvedValue({ available: false }) }),
@@ -61,6 +61,11 @@ describe('RegisterPage', () => {
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: '123' } });
     fireEvent.blur(screen.getByLabelText('Password'));
     expect(screen.getByText('Password must be at least 6 characters')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'mismatch' } });
+    fireEvent.blur(screen.getByLabelText('Confirm Password'));
+    expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
   });
 
   it('maps server validation errors to form fields', async () => {
@@ -86,6 +91,7 @@ describe('RegisterPage', () => {
     fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Bob' } });
     fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'bob@example.com' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'secret123' } });
     fireEvent.click(screen.getByRole('button', { name: /create account/i }));
 
     expect(await screen.findByText('Server name error')).toBeInTheDocument();
@@ -118,6 +124,9 @@ describe('RegisterPage', () => {
       target: { value: 'bob@example.com' },
     });
     fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'secret123' },
+    });
+    fireEvent.change(screen.getByLabelText('Confirm Password'), {
       target: { value: 'secret123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /create account/i }));

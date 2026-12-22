@@ -51,7 +51,7 @@ describe('Users & Manager Change Requests API', () => {
 
   it('prevents non-Admin from updating users', async () => {
     const res = await request(app)
-      .patch(`/api/users/${empId}`)
+      .put(`/api/v1/users/${empId}`)
       .set('Authorization', `Bearer ${empToken}`)
       .send({ role: 'Admin' });
     expect(res.status).toBe(403);
@@ -61,7 +61,7 @@ describe('Users & Manager Change Requests API', () => {
     User.findById.mockResolvedValueOnce({ _id: empId, save: jest.fn() });
 
     const selfRes = await request(app)
-      .patch(`/api/users/${empId}`)
+      .put(`/api/v1/users/${empId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ managerId: empId });
     expect(selfRes.status).toBe(400);
@@ -72,7 +72,7 @@ describe('Users & Manager Change Requests API', () => {
       .mockReturnValueOnce({ select: jest.fn().mockResolvedValue({ _id: mgrId, managerId: empId }) });
 
     const loopRes = await request(app)
-      .patch(`/api/users/${empId}`)
+      .put(`/api/v1/users/${empId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ managerId: mgrId });
     expect(loopRes.status).toBe(400);
@@ -98,7 +98,7 @@ describe('Users & Manager Change Requests API', () => {
     });
 
     const createRes = await request(app)
-      .post('/api/manager-requests')
+      .post('/api/v1/manager-change-requests')
       .set('Authorization', `Bearer ${empToken}`)
       .send({ requestedManagerId: mgrId, reason: 'Team transfer' });
 
@@ -135,7 +135,7 @@ describe('Users & Manager Change Requests API', () => {
     Notification.insertMany.mockResolvedValue([]);
 
     const decideRes = await request(app)
-      .post('/api/manager-requests/mcr1/decide')
+      .post('/api/v1/manager-change-requests/mcr1/decide')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ decision: 'Approved', comment: 'Approved transfer' });
 
@@ -146,7 +146,7 @@ describe('Users & Manager Change Requests API', () => {
 
   it('requires comment when rejecting manager change request', async () => {
     const res = await request(app)
-      .post('/api/manager-requests/mcr1/decide')
+      .post('/api/v1/manager-change-requests/mcr1/decide')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ decision: 'Rejected' });
 
@@ -169,7 +169,7 @@ describe('Users & Manager Change Requests API', () => {
     User.countDocuments.mockResolvedValueOnce(1);
 
     const listRes = await request(app)
-      .get('/api/users?page=1&limit=10&search=alex')
+      .get('/api/v1/users?page=1&size=10&search=alex')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(listRes.status).toBe(200);
     expect(listRes.body.data).toHaveLength(1);
@@ -178,7 +178,7 @@ describe('Users & Manager Change Requests API', () => {
       sort: jest.fn().mockResolvedValue([{ _id: mgrId, name: 'Priya', email: 'priya@example.com' }]),
     });
     const mgrRes = await request(app)
-      .get('/api/users/managers')
+      .get('/api/v1/users/managers')
       .set('Authorization', `Bearer ${empToken}`);
     expect(mgrRes.status).toBe(200);
     expect(mgrRes.body.data).toHaveLength(1);
@@ -197,7 +197,7 @@ describe('Users & Manager Change Requests API', () => {
         }),
       });
     const patchRes = await request(app)
-      .patch(`/api/users/${empId}`)
+      .put(`/api/v1/users/${empId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ role: 'Manager', leaveBalance: 20 });
     expect(patchRes.status).toBe(200);
@@ -220,12 +220,12 @@ describe('Users & Manager Change Requests API', () => {
     ManagerChangeRequest.countDocuments.mockResolvedValue(0);
 
     const myRes = await request(app)
-      .get('/api/manager-requests/my')
+      .get('/api/v1/manager-change-requests')
       .set('Authorization', `Bearer ${empToken}`);
     expect(myRes.status).toBe(200);
 
     const adminRes = await request(app)
-      .get('/api/manager-requests?status=Pending')
+      .get('/api/v1/manager-change-requests?status=Pending')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(adminRes.status).toBe(200);
   });
@@ -235,7 +235,7 @@ describe('Users & Manager Change Requests API', () => {
     ManagerChangeRequest.findOne.mockResolvedValueOnce({ _id: 'existing-pending' });
 
     const dupRes = await request(app)
-      .post('/api/manager-requests')
+      .post('/api/v1/manager-change-requests')
       .set('Authorization', `Bearer ${empToken}`)
       .send({ requestedManagerId: mgrId, reason: 'Another request' });
     expect(dupRes.status).toBe(409);
@@ -268,7 +268,7 @@ describe('Users & Manager Change Requests API', () => {
     Notification.insertMany.mockResolvedValueOnce([]);
 
     const rejectRes = await request(app)
-      .post('/api/manager-requests/mcr2/decide')
+      .post('/api/v1/manager-change-requests/mcr2/decide')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ decision: 'Rejected', comment: 'Not approved' });
     expect(rejectRes.status).toBe(200);

@@ -56,9 +56,9 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
 
   it('blocks reject/send-back without mandatory comment', async () => {
     const res = await request(app)
-      .post('/api/requests/r1/reject')
+      .post('/api/v1/requests/r1/actions')
       .set('Authorization', `Bearer ${mgrToken}`)
-      .send({ comment: '' });
+      .send({ action: 'reject', comment: '' });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
@@ -85,9 +85,9 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
     });
 
     const approveRes = await request(app)
-      .post('/api/requests/r1/approve')
+      .post('/api/v1/requests/r1/actions')
       .set('Authorization', `Bearer ${mgrToken}`)
-      .send({ version: 0 });
+      .send({ action: 'approve', version: 0 });
 
     expect(approveRes.status).toBe(200);
     expect(approveRes.body.data.status).toBe('Approved');
@@ -103,9 +103,9 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
     });
 
     const conflictRes = await request(app)
-      .post('/api/requests/r1/approve')
+      .post('/api/v1/requests/r1/actions')
       .set('Authorization', `Bearer ${mgrToken}`)
-      .send({ version: 0 });
+      .send({ action: 'approve', version: 0 });
 
     expect(conflictRes.status).toBe(409);
     expect(conflictRes.body.error.code).toBe('CONFLICT');
@@ -133,9 +133,9 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
     });
 
     const sbRes = await request(app)
-      .post('/api/requests/r2/send-back')
+      .post('/api/v1/requests/r2/actions')
       .set('Authorization', `Bearer ${mgrToken}`)
-      .send({ comment: 'Attach receipt details', version: 0 });
+      .send({ action: 'send-back', comment: 'Attach receipt details', version: 0 });
     expect(sbRes.status).toBe(200);
     expect(sbRes.body.data.status).toBe('Sent Back');
 
@@ -152,7 +152,7 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
     });
 
     const resRes = await request(app)
-      .post('/api/requests/r2/resubmit')
+      .put('/api/v1/requests/r2')
       .set('Authorization', `Bearer ${empToken}`)
       .send({
         type: 'Expense Claim',
@@ -187,7 +187,7 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
     });
 
     const cancelRes = await request(app)
-      .post('/api/requests/r3/cancel')
+      .post('/api/v1/requests/r3/cancel')
       .set('Authorization', `Bearer ${empToken}`)
       .send({ version: 1 });
 
@@ -218,7 +218,7 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
     });
 
     const inboxRes = await request(app)
-      .get('/api/requests/inbox?page=1&limit=10')
+      .get('/api/v1/requests/inbox?page=1&size=10')
       .set('Authorization', `Bearer ${mgrToken}`);
 
     expect(inboxRes.status).toBe(200);
@@ -250,9 +250,9 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
     });
 
     const step1Res = await request(app)
-      .post('/api/requests/r6/approve')
+      .post('/api/v1/requests/r6/actions')
       .set('Authorization', `Bearer ${mgrToken}`)
-      .send({ version: 0 });
+      .send({ action: 'approve', version: 0 });
     expect(step1Res.status).toBe(200);
     expect(step1Res.body.data.status).toBe('Pending');
     expect(step1Res.body.data.currentStepIndex).toBe(1);
@@ -260,9 +260,9 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
     // Unauthorized user trying to approve
     Request.findById.mockResolvedValueOnce(multiStep);
     const unauthRes = await request(app)
-      .post('/api/requests/r6/approve')
+      .post('/api/v1/requests/r6/actions')
       .set('Authorization', `Bearer ${empToken}`)
-      .send({ version: 0 });
+      .send({ action: 'approve', version: 0 });
     expect(unauthRes.status).toBe(403);
 
     // Reject with comment
@@ -273,9 +273,9 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
       }),
     });
     const rejRes = await request(app)
-      .post('/api/requests/r6/reject')
+      .post('/api/v1/requests/r6/actions')
       .set('Authorization', `Bearer ${mgrToken}`)
-      .send({ comment: 'Not enough coverage', version: 0 });
+      .send({ action: 'reject', comment: 'Not enough coverage', version: 0 });
     expect(rejRes.status).toBe(200);
     expect(rejRes.body.data.status).toBe('Rejected');
 
@@ -288,7 +288,7 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
       startDate: new Date(Date.now() - 86400000),
     });
     const lateCancel = await request(app)
-      .post('/api/requests/r7/cancel')
+      .post('/api/v1/requests/r7/cancel')
       .set('Authorization', `Bearer ${empToken}`)
       .send({});
     expect(lateCancel.status).toBe(400);
@@ -304,9 +304,9 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
       }),
     });
     const delApprove = await request(app)
-      .post('/api/requests/r6/approve')
+      .post('/api/v1/requests/r6/actions')
       .set('Authorization', `Bearer ${delToken}`)
-      .send({ version: 0 });
+      .send({ action: 'approve', version: 0 });
     expect(delApprove.status).toBe(200);
     expect(AuditEntry.create).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: 'del1', onBehalfOfId: mgrId })
@@ -325,17 +325,17 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
       }),
     });
     const hrApprove = await request(app)
-      .post('/api/requests/r6/approve')
+      .post('/api/v1/requests/r6/actions')
       .set('Authorization', `Bearer ${hrToken}`)
-      .send({ version: 0 });
+      .send({ action: 'approve', version: 0 });
     expect(hrApprove.status).toBe(200);
 
     // Approve on non-Pending request
     Request.findById.mockResolvedValueOnce({ ...multiStep, status: 'Approved' });
     const badApprove = await request(app)
-      .post('/api/requests/r6/approve')
+      .post('/api/v1/requests/r6/actions')
       .set('Authorization', `Bearer ${mgrToken}`)
-      .send({});
+      .send({ action: 'approve' });
     expect(badApprove.status).toBe(400);
 
     // Insufficient leave balance at final approval
@@ -346,9 +346,9 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
     });
     User.findOneAndUpdate.mockResolvedValueOnce(null);
     const insRes = await request(app)
-      .post('/api/requests/r6/approve')
+      .post('/api/v1/requests/r6/actions')
       .set('Authorization', `Bearer ${mgrToken}`)
-      .send({});
+      .send({ action: 'approve' });
     expect(insRes.status).toBe(400);
     expect(insRes.body.error.code).toBe('INSUFFICIENT_LEAVE_BALANCE');
 
@@ -361,7 +361,7 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
       }),
     });
     const filteredInbox = await request(app)
-      .get('/api/requests/inbox?type=Leave&search=trip&sortOrder=desc')
+      .get('/api/v1/requests/inbox?type=Leave&search=trip&sortOrder=desc')
       .set('Authorization', `Bearer ${mgrToken}`);
     expect(filteredInbox.status).toBe(200);
 
@@ -384,7 +384,7 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
       }),
     });
     const resubLeave = await request(app)
-      .post('/api/requests/r8/resubmit')
+      .put('/api/v1/requests/r8')
       .set('Authorization', `Bearer ${empToken}`)
       .send({
         type: 'Leave',

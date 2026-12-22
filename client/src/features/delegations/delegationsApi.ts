@@ -28,9 +28,8 @@ export const delegationsApi = baseApi.injectEndpoints({
       transformResponse: (res: ApiSuccessResponse<DelegationItem>) => res.data,
       invalidatesTags: ['Delegations', 'Inbox'],
     }),
-    revokeDelegation: builder.mutation<DelegationItem, string>({
-      query: (id) => ({ url: `/delegations/${id}/revoke`, method: 'POST' }),
-      transformResponse: (res: ApiSuccessResponse<DelegationItem>) => res.data,
+    revokeDelegation: builder.mutation<void, string>({
+      query: (id) => ({ url: `/delegations/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Delegations', 'Inbox'],
     }),
   }),

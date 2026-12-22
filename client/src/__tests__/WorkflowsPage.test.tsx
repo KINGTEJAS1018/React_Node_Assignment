@@ -78,7 +78,7 @@ describe('WorkflowsPage & WorkflowBuilder', () => {
     fireEvent.change(screen.getByLabelText('Timeout (minutes)', { selector: '#timeout-0' }), {
       target: { value: '-5' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Workflow' }));
     expect(screen.getByText('Escalation timeout must be at least 1 minute.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Workflow' })).toBeDisabled();
   });
 });

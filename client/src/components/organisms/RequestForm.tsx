@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { RequestType } from '../../types/workflow.types';
 import { CreateRequestPayload, LeaveType } from '../../types/request.types';
+import { VALIDATION_MESSAGES, validateReason } from '../../utils/validation';
 import { FormField } from '../molecules/FormField';
 import { Button } from '../atoms/Button';
 
@@ -42,21 +43,42 @@ export const RequestForm: React.FC<RequestFormProps> = ({
     );
   }
 
-  function validate(): boolean {
+  function getFieldErrors(): Record<string, string> {
     const next: Record<string, string> = {};
     if (type === 'Leave' || type === 'Work From Home') {
-      if (!startDate) next.startDate = 'Start date is required';
-      if (!endDate) next.endDate = 'End date is required';
+      if (!startDate) next.startDate = VALIDATION_MESSAGES.START_DATE_REQUIRED;
+      if (!endDate) next.endDate = VALIDATION_MESSAGES.END_DATE_REQUIRED;
       if (startDate && endDate && endDate < startDate) {
-        next.endDate = 'End date cannot be before start date';
+        next.endDate = VALIDATION_MESSAGES.END_BEFORE_START;
       }
     }
     if (type === 'Expense Claim') {
-      if (!expenseDate) next.expenseDate = 'Expense date is required';
-      if (category.trim().length < 2) next.category = 'Category is required';
-      if (!amount || Number(amount) <= 0) next.amount = 'Amount must be greater than 0';
+      if (!expenseDate) next.expenseDate = VALIDATION_MESSAGES.EXPENSE_DATE_REQUIRED;
+      if (category.trim().length < 2) next.category = VALIDATION_MESSAGES.CATEGORY_REQUIRED;
+      if (!amount || Number(amount) <= 0) next.amount = VALIDATION_MESSAGES.AMOUNT_POSITIVE;
     }
-    if (reason.trim().length < 3) next.reason = 'Reason must be at least 3 characters';
+    const reasonErr = validateReason(reason);
+    if (reasonErr) next.reason = reasonErr;
+    return next;
+  }
+
+  const isFormValid = Object.keys(getFieldErrors()).length === 0;
+
+  function validateField(field: string) {
+    const all = getFieldErrors();
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (all[field]) {
+        next[field] = all[field];
+      } else {
+        delete next[field];
+      }
+      return next;
+    });
+  }
+
+  function validate(): boolean {
+    const next = getFieldErrors();
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -90,6 +112,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
       setExpenseDate('');
       setCategory('');
       setAmount('');
+      setErrors({});
     } catch (err) {
       const details = (err as { data?: { error?: { details?: Array<{ field: string; message: string }> } } })?.data?.error?.details;
       if (details) {
@@ -151,6 +174,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
+            onBlur={() => validateField('startDate')}
             error={errors.startDate}
           />
           <FormField
@@ -159,6 +183,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
+            onBlur={() => validateField('endDate')}
             error={errors.endDate}
           />
         </div>
@@ -172,6 +197,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
             type="date"
             value={expenseDate}
             onChange={(e) => setExpenseDate(e.target.value)}
+            onBlur={() => validateField('expenseDate')}
             error={errors.expenseDate}
           />
           <FormField
@@ -180,6 +206,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
             type="text"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
+            onBlur={() => validateField('category')}
             error={errors.category}
             placeholder="Travel, Meals..."
           />
@@ -190,6 +217,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
             min={1}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
+            onBlur={() => validateField('amount')}
             error={errors.amount}
           />
         </div>
@@ -201,24 +229,12 @@ export const RequestForm: React.FC<RequestFormProps> = ({
         type="text"
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        onBlur={() => {
-          if (reason.trim().length < 3) {
-            setErrors((prev) => ({
-              ...prev,
-              reason: 'Reason must be at least 3 characters',
-            }));
-          } else {
-            setErrors((prev) => {
-              const { reason: _r, ...rest } = prev;
-              return rest;
-            });
-          }
-        }}
+        onBlur={() => validateField('reason')}
         error={errors.reason}
         placeholder="Provide brief details"
       />
 
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" disabled={isSubmitting || !isFormValid}>
         {isSubmitting ? 'Submitting...' : 'Submit Request'}
       </Button>
     </form>

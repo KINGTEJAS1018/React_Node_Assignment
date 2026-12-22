@@ -2,7 +2,7 @@ const express = require('express');
 const delegationController = require('../controllers/delegation.controller');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
 const { validate } = require('../middleware/validate.middleware');
-const { createDelegationSchema } = require('../utils/validation');
+const { createDelegationValidator } = require('../utils/validation');
 
 const router = express.Router();
 
@@ -18,7 +18,7 @@ const router = express.Router();
  *       200:
  *         description: Paginated delegations
  */
-router.get('/', authenticate, authorize('Manager', 'HR', 'Admin'), delegationController.listMyDelegations);
+router.get('/', authenticate, authorize('Manager', 'HR'), delegationController.listMyDelegations);
 
 /**
  * @swagger
@@ -36,15 +36,15 @@ router.post(
   '/',
   authenticate,
   authorize('Manager', 'HR'),
-  validate(createDelegationSchema),
+  validate(createDelegationValidator),
   delegationController.createDelegation
 );
 
 /**
  * @swagger
- * /delegations/{id}/revoke:
- *   post:
- *     summary: Revoke an active delegation
+ * /delegations/{id}:
+ *   delete:
+ *     summary: Remove/revoke an active delegation
  *     tags: [Delegations]
  *     security:
  *       - bearerAuth: []
@@ -54,9 +54,9 @@ router.post(
  *         required: true
  *         schema: { type: string }
  *     responses:
- *       200:
- *         description: Delegation revoked
+ *       204:
+ *         description: Delegation removed
  */
-router.post('/:id/revoke', authenticate, authorize('Manager', 'HR'), delegationController.revokeDelegation);
+router.delete('/:id', authenticate, authorize('Manager', 'HR'), delegationController.revokeDelegation);
 
 module.exports = router;

@@ -23,7 +23,7 @@ export const requestsApi = baseApi.injectEndpoints({
       { items: RequestItem[]; pagination: PaginationMeta },
       MyRequestsParams
     >({
-      query: (params) => ({ url: '/requests/my', params }),
+      query: (params) => ({ url: '/requests', params }),
       transformResponse: (res: ApiSuccessResponse<RequestItem[]>) => ({
         items: res.data,
         pagination: res.pagination!,
@@ -42,7 +42,7 @@ export const requestsApi = baseApi.injectEndpoints({
       providesTags: ['Inbox'],
     }),
     getLeaveBalance: builder.query<LeaveBalanceSummary, void>({
-      query: () => '/requests/balance',
+      query: () => '/leave-balance',
       transformResponse: (res: ApiSuccessResponse<LeaveBalanceSummary>) => res.data,
       providesTags: ['Requests'],
     }),
@@ -63,9 +63,9 @@ export const requestsApi = baseApi.injectEndpoints({
     }),
     approveRequest: builder.mutation<RequestItem, { id: string; version?: number }>({
       query: ({ id, version }) => ({
-        url: `/requests/${id}/approve`,
+        url: `/requests/${id}/actions`,
         method: 'POST',
-        body: { version },
+        body: { action: 'approve', version },
       }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
       invalidatesTags: ['Requests', 'Inbox'],
@@ -75,9 +75,9 @@ export const requestsApi = baseApi.injectEndpoints({
       { id: string; comment: string; version?: number }
     >({
       query: ({ id, comment, version }) => ({
-        url: `/requests/${id}/reject`,
+        url: `/requests/${id}/actions`,
         method: 'POST',
-        body: { comment, version },
+        body: { action: 'reject', comment, version },
       }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
       invalidatesTags: ['Requests', 'Inbox'],
@@ -87,9 +87,9 @@ export const requestsApi = baseApi.injectEndpoints({
       { id: string; comment: string; version?: number }
     >({
       query: ({ id, comment, version }) => ({
-        url: `/requests/${id}/send-back`,
+        url: `/requests/${id}/actions`,
         method: 'POST',
-        body: { comment, version },
+        body: { action: 'send-back', comment, version },
       }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
       invalidatesTags: ['Requests', 'Inbox'],
@@ -99,8 +99,8 @@ export const requestsApi = baseApi.injectEndpoints({
       { id: string; payload: CreateRequestPayload; version?: number }
     >({
       query: ({ id, payload, version }) => ({
-        url: `/requests/${id}/resubmit`,
-        method: 'POST',
+        url: `/requests/${id}`,
+        method: 'PUT',
         body: { ...payload, version },
       }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,

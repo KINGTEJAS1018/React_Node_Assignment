@@ -2,7 +2,10 @@ const express = require('express');
 const workflowController = require('../controllers/workflow.controller');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
 const { validate } = require('../middleware/validate.middleware');
-const { upsertWorkflowSchema } = require('../utils/validation');
+const {
+  createWorkflowValidator,
+  upsertWorkflowValidator,
+} = require('../utils/validation');
 
 const router = express.Router();
 
@@ -22,34 +25,54 @@ router.get('/', authenticate, authorize('Admin'), workflowController.listWorkflo
 
 /**
  * @swagger
- * /workflows/{requestType}:
+ * /workflows/{id}:
  *   get:
- *     summary: Get workflow configuration for a request type
+ *     summary: Get workflow detail by ID or request type
  *     tags: [Workflows]
  *     security:
  *       - bearerAuth: []
  *     parameters:
  *       - in: path
- *         name: requestType
+ *         name: id
  *         required: true
  *         schema: { type: string }
  *     responses:
  *       200:
  *         description: Workflow configuration
  */
-router.get('/:requestType', authenticate, workflowController.getWorkflow);
+router.get('/:id', authenticate, authorize('Admin'), workflowController.getWorkflow);
 
 /**
  * @swagger
- * /workflows/{requestType}:
+ * /workflows:
+ *   post:
+ *     summary: Create a workflow for a request type
+ *     tags: [Workflows]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       201:
+ *         description: Created workflow
+ */
+router.post(
+  '/',
+  authenticate,
+  authorize('Admin'),
+  validate(createWorkflowValidator),
+  workflowController.createWorkflow
+);
+
+/**
+ * @swagger
+ * /workflows/{id}:
  *   put:
- *     summary: Create or update workflow configuration for a request type
+ *     summary: Update workflow configuration by ID or request type
  *     tags: [Workflows]
  *     security:
  *       - bearerAuth: []
  *     parameters:
  *       - in: path
- *         name: requestType
+ *         name: id
  *         required: true
  *         schema: { type: string }
  *     responses:
@@ -59,10 +82,10 @@ router.get('/:requestType', authenticate, workflowController.getWorkflow);
  *         description: Forbidden
  */
 router.put(
-  '/:requestType',
+  '/:id',
   authenticate,
   authorize('Admin'),
-  validate(upsertWorkflowSchema),
+  validate(upsertWorkflowValidator),
   workflowController.upsertWorkflow
 );
 

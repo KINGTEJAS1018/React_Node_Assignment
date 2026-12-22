@@ -20,12 +20,11 @@ export const authApi = baseApi.injectEndpoints({
       }),
       transformResponse: (res: ApiSuccessResponse<AuthResponse>) => res.data,
     }),
-    logout: builder.mutation<{ message: string }, void>({
+    logout: builder.mutation<void, void>({
       query: () => ({
         url: '/auth/logout',
         method: 'POST',
       }),
-      transformResponse: (res: ApiSuccessResponse<{ message: string }>) => res.data,
     }),
     getMe: builder.query<User, void>({
       query: () => '/auth/me',

@@ -1,16 +1,15 @@
 const userService = require('../services/user.service');
-const { sendSuccess, sendPaginated } = require('../utils/response');
+const { sendSuccess, sendPaginated, parsePagination } = require('../utils/response');
 
 async function listUsers(req, res, next) {
   try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+    const { page, limit, sortBy, sortOrder } = parsePagination(req.query);
     const { items, pagination } = await userService.listUsers({
       page,
       limit,
       search: req.query.search,
-      sortBy: req.query.sortBy,
-      sortOrder: req.query.sortOrder,
+      sortBy,
+      sortOrder,
     });
     return sendPaginated(res, items, pagination);
   } catch (err) {

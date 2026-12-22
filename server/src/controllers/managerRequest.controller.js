@@ -1,5 +1,5 @@
 const managerRequestService = require('../services/managerRequest.service');
-const { sendSuccess, sendPaginated } = require('../utils/response');
+const { sendSuccess, sendPaginated, parsePagination } = require('../utils/response');
 
 async function createManagerRequest(req, res, next) {
   try {
@@ -13,29 +13,22 @@ async function createManagerRequest(req, res, next) {
   }
 }
 
-async function getMyManagerRequests(req, res, next) {
+async function listManagerRequests(req, res, next) {
   try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+    const { page, limit } = parsePagination(req.query);
+    if (req.user.role === 'Admin') {
+      const { items, pagination } = await managerRequestService.listManagerRequests({
+        page,
+        limit,
+        status: req.query.status,
+      });
+      return sendPaginated(res, items, pagination);
+    }
+
     const { items, pagination } = await managerRequestService.getMyManagerRequests(
       req.user.id,
       { page, limit }
     );
-    return sendPaginated(res, items, pagination);
-  } catch (err) {
-    return next(err);
-  }
-}
-
-async function listManagerRequests(req, res, next) {
-  try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
-    const { items, pagination } = await managerRequestService.listManagerRequests({
-      page,
-      limit,
-      status: req.query.status,
-    });
     return sendPaginated(res, items, pagination);
   } catch (err) {
     return next(err);
@@ -57,7 +50,6 @@ async function decideManagerRequest(req, res, next) {
 
 module.exports = {
   createManagerRequest,
-  getMyManagerRequests,
   listManagerRequests,
   decideManagerRequest,
 };

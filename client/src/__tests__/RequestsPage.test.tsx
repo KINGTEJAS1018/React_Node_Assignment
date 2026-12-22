@@ -160,8 +160,9 @@ describe('RequestsPage', () => {
       target: { value: 'Expense Claim' },
     });
     expect(screen.getByLabelText('Amount')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit Request' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
+    fireEvent.blur(screen.getByLabelText('Expense Date'));
     expect(screen.getByText('Expense date is required')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Expense Date'), {
@@ -178,7 +179,8 @@ describe('RequestsPage', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Manager Request' }));
+    expect(screen.getByRole('button', { name: 'Submit Manager Request' })).toBeDisabled();
+    fireEvent.blur(screen.getByLabelText('Select Manager'));
     expect(screen.getByText('Please select a manager')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Select Manager'), {

@@ -56,7 +56,7 @@ describe('Delegations & Auto-Escalation', () => {
 
   it('rejects self-delegation and circular delegation', async () => {
     const selfRes = await request(app)
-      .post('/api/delegations')
+      .post('/api/v1/delegations')
       .set('Authorization', `Bearer ${mgrToken}`)
       .send({ delegateId: mgrId, startDate: '2026-12-20', endDate: '2026-12-25' });
     expect(selfRes.status).toBe(400);
@@ -68,7 +68,7 @@ describe('Delegations & Auto-Escalation', () => {
     });
 
     const circRes = await request(app)
-      .post('/api/delegations')
+      .post('/api/v1/delegations')
       .set('Authorization', `Bearer ${mgrToken}`)
       .send({ delegateId: delId, startDate: '2026-12-20', endDate: '2026-12-25' });
     expect(circRes.status).toBe(400);
@@ -93,7 +93,7 @@ describe('Delegations & Auto-Escalation', () => {
     });
 
     const createRes = await request(app)
-      .post('/api/delegations')
+      .post('/api/v1/delegations')
       .set('Authorization', `Bearer ${mgrToken}`)
       .send({ delegateId: delId, startDate: '2026-12-20', endDate: '2026-12-25' });
     expect(createRes.status).toBe(201);
@@ -114,10 +114,9 @@ describe('Delegations & Auto-Escalation', () => {
       });
 
     const revRes = await request(app)
-      .post('/api/delegations/d1/revoke')
+      .delete('/api/v1/delegations/d1')
       .set('Authorization', `Bearer ${mgrToken}`);
-    expect(revRes.status).toBe(200);
-    expect(revRes.body.data.isActive).toBe(false);
+    expect(revRes.status).toBe(204);
   });
 
   it('escalates overdue step once to approver manager or HR', async () => {
@@ -170,7 +169,7 @@ describe('Delegations & Auto-Escalation', () => {
     Delegation.countDocuments.mockResolvedValueOnce(0);
 
     const listRes = await request(app)
-      .get('/api/delegations')
+      .get('/api/v1/delegations')
       .set('Authorization', `Bearer ${mgrToken}`);
     expect(listRes.status).toBe(200);
 
@@ -178,7 +177,7 @@ describe('Delegations & Auto-Escalation', () => {
       sort: jest.fn().mockResolvedValue([{ _id: delId, name: 'Rohan', email: 'rohan@example.com', role: 'Manager' }]),
     });
     const candRes = await request(app)
-      .get('/api/users/delegates')
+      .get('/api/v1/users/delegates')
       .set('Authorization', `Bearer ${mgrToken}`);
     expect(candRes.status).toBe(200);
     expect(candRes.body.data).toHaveLength(1);
@@ -201,7 +200,7 @@ describe('Delegations & Auto-Escalation', () => {
 
     Delegation.findById.mockResolvedValueOnce({ _id: 'd2', delegatorId: 'other' });
     const forbRev = await request(app)
-      .post('/api/delegations/d2/revoke')
+      .delete('/api/v1/delegations/d2')
       .set('Authorization', `Bearer ${mgrToken}`);
     expect(forbRev.status).toBe(403);
   });

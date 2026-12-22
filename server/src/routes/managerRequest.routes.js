@@ -3,29 +3,15 @@ const managerRequestController = require('../controllers/managerRequest.controll
 const { authenticate, authorize } = require('../middleware/auth.middleware');
 const { validate } = require('../middleware/validate.middleware');
 const {
-  createManagerRequestSchema,
-  decideManagerRequestSchema,
+  createManagerRequestValidator,
+  decideManagerRequestValidator,
 } = require('../utils/validation');
 
 const router = express.Router();
 
 /**
  * @swagger
- * /manager-requests/my:
- *   get:
- *     summary: List current employee's manager-change requests
- *     tags: [ManagerRequests]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Paginated manager-change requests
- */
-router.get('/my', authenticate, managerRequestController.getMyManagerRequests);
-
-/**
- * @swagger
- * /manager-requests:
+ * /manager-change-requests:
  *   post:
  *     summary: Raise a manager-change request
  *     tags: [ManagerRequests]
@@ -38,15 +24,15 @@ router.get('/my', authenticate, managerRequestController.getMyManagerRequests);
 router.post(
   '/',
   authenticate,
-  validate(createManagerRequestSchema),
+  validate(createManagerRequestValidator),
   managerRequestController.createManagerRequest
 );
 
 /**
  * @swagger
- * /manager-requests:
+ * /manager-change-requests:
  *   get:
- *     summary: List all manager-change requests (Admin only)
+ *     summary: List manager-change requests (Employee sees own; Admin sees all)
  *     tags: [ManagerRequests]
  *     security:
  *       - bearerAuth: []
@@ -54,16 +40,11 @@ router.post(
  *       200:
  *         description: Paginated manager-change requests
  */
-router.get(
-  '/',
-  authenticate,
-  authorize('Admin'),
-  managerRequestController.listManagerRequests
-);
+router.get('/', authenticate, managerRequestController.listManagerRequests);
 
 /**
  * @swagger
- * /manager-requests/{id}/decide:
+ * /manager-change-requests/{id}/decide:
  *   post:
  *     summary: Approve or reject a manager-change request (Admin only)
  *     tags: [ManagerRequests]
@@ -82,7 +63,7 @@ router.post(
   '/:id/decide',
   authenticate,
   authorize('Admin'),
-  validate(decideManagerRequestSchema),
+  validate(decideManagerRequestValidator),
   managerRequestController.decideManagerRequest
 );
 

@@ -1,10 +1,9 @@
 const auditService = require('../services/audit.service');
-const { sendPaginated } = require('../utils/response');
+const { sendPaginated, parsePagination } = require('../utils/response');
 
 async function listAuditEntries(req, res, next) {
   try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+    const { page, limit } = parsePagination(req.query);
     const { items, pagination } = await auditService.listAuditEntries({
       page,
       limit,
@@ -19,8 +18,7 @@ async function listAuditEntries(req, res, next) {
 
 async function listAllRequests(req, res, next) {
   try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+    const { page, limit, sortOrder } = parsePagination(req.query);
     const { items, pagination } = await auditService.listAllRequests({
       page,
       limit,
@@ -30,7 +28,7 @@ async function listAllRequests(req, res, next) {
       startDate: req.query.startDate,
       endDate: req.query.endDate,
       search: req.query.search,
-      sortOrder: req.query.sortOrder,
+      sortOrder,
     });
     return sendPaginated(res, items, pagination);
   } catch (err) {

@@ -18,7 +18,7 @@ export interface DashboardData {
 export const dashboardApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getDashboard: builder.query<DashboardData, void>({
-      query: () => '/dashboard',
+      query: () => '/dashboard/summary',
       transformResponse: (res: ApiSuccessResponse<DashboardData>) => res.data,
       providesTags: ['Dashboard', 'Requests', 'Inbox'],
     }),

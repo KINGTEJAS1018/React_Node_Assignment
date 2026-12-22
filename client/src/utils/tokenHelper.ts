@@ -1,13 +1,13 @@
-const TOKEN_KEY = 'approveit_token';
+let authToken: string | null = null;
 
 export function getToken(): string | null {
-  return sessionStorage.getItem(TOKEN_KEY);
+  return authToken;
 }
 
 export function setToken(token: string): void {
-  sessionStorage.setItem(TOKEN_KEY, token);
+  authToken = token;
 }
 
 export function clearToken(): void {
-  sessionStorage.removeItem(TOKEN_KEY);
+  authToken = null;
 }

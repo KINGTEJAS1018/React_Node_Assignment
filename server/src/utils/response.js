@@ -17,4 +17,30 @@ function sendPaginated(res, items, { page, limit, total }) {
   });
 }
 
-module.exports = { sendSuccess, sendPaginated };
+function parsePagination(query = {}) {
+  const page = Math.max(1, Number(query.page) || 1);
+  const rawSize = query.size !== undefined ? query.size : query.limit;
+  const limit = Math.min(50, Math.max(1, Number(rawSize) || 10));
+
+  let sortBy = query.sortBy;
+  let sortOrder = query.sortOrder;
+
+  if (typeof query.sort === 'string' && query.sort.trim()) {
+    const raw = query.sort.trim();
+    if (raw.includes(':')) {
+      const [field, dir] = raw.split(':');
+      sortBy = field || sortBy;
+      sortOrder = dir === 'asc' ? 'asc' : 'desc';
+    } else if (raw.startsWith('-')) {
+      sortBy = raw.slice(1);
+      sortOrder = 'desc';
+    } else {
+      sortBy = raw;
+      sortOrder = sortOrder || 'asc';
+    }
+  }
+
+  return { page, limit, sortBy, sortOrder };
+}
+
+module.exports = { sendSuccess, sendPaginated, parsePagination };

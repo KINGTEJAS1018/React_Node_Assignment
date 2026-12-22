@@ -6,6 +6,7 @@ module.exports = {
     '!src/server.js',
     '!src/config/db.js',
     '!src/config/swagger.js',
+    '!src/utils/seed.js',
   ],
   coverageThreshold: {
     global: {

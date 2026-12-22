@@ -24,7 +24,7 @@ export const notificationsApi = baseApi.injectEndpoints({
       providesTags: ['Notifications'],
     }),
     markNotificationRead: builder.mutation<NotificationItem, string>({
-      query: (id) => ({ url: `/notifications/${id}/read`, method: 'PATCH' }),
+      query: (id) => ({ url: `/notifications/${id}/read`, method: 'POST' }),
       transformResponse: (res: ApiSuccessResponse<NotificationItem>) => res.data,
       invalidatesTags: ['Notifications'],
     }),

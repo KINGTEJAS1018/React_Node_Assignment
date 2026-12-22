@@ -8,11 +8,11 @@ import { delegationsApi } from '../features/delegations/delegationsApi';
 import { dashboardApi } from '../features/dashboard/dashboardApi';
 import { auditApi } from '../features/audit/auditApi';
 import { notificationsApi } from '../features/notifications/notificationsApi';
-import { setToken, getToken } from '../utils/tokenHelper';
+import { setToken, getToken, clearToken } from '../utils/tokenHelper';
 
 describe('baseApi centralized token & error handling', () => {
   beforeEach(() => {
-    sessionStorage.clear();
+    clearToken();
     jest.restoreAllMocks();
   });
 
@@ -59,10 +59,15 @@ describe('baseApi centralized token & error handling', () => {
     global.fetch = jest.fn().mockImplementation(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.url;
       if (
-        url.includes('/requests/my') ||
         url.includes('/requests/inbox') ||
+        url.includes('/requests/all') ||
         url.includes('/delegations') ||
-        url.includes('/audit')
+        url.includes('/audit') ||
+        url.includes('/manager-change-requests') ||
+        url.endsWith('/requests') ||
+        url.includes('/requests?') ||
+        url.endsWith('/users') ||
+        url.includes('/users?')
       ) {
         return new Response(
           JSON.stringify({

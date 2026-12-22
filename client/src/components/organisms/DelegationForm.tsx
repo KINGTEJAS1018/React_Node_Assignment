@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { DelegateCandidate } from '../../types/delegation.types';
+import { VALIDATION_MESSAGES } from '../../utils/validation';
 import { FormField } from '../molecules/FormField';
 import { Button } from '../atoms/Button';
 
@@ -17,37 +18,42 @@ export const DelegationForm: React.FC<DelegationFormProps> = ({
   const [delegateId, setDelegateId] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{
+    delegateId?: string;
+    startDate?: string;
+    endDate?: string;
+  }>({});
+
+  function getFieldErrors() {
+    const next: { delegateId?: string; startDate?: string; endDate?: string } = {};
+    if (!delegateId) next.delegateId = VALIDATION_MESSAGES.DELEGATE_REQUIRED;
+    if (!startDate) next.startDate = VALIDATION_MESSAGES.START_DATE_REQUIRED;
+    if (!endDate) {
+      next.endDate = VALIDATION_MESSAGES.END_DATE_REQUIRED;
+    } else if (startDate && endDate < startDate) {
+      next.endDate = VALIDATION_MESSAGES.END_BEFORE_START;
+    }
+    return next;
+  }
+
+  const isFormValid = Object.keys(getFieldErrors()).length === 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!delegateId) {
-      setError('Please select a delegate user');
-      return;
-    }
-    if (!startDate || !endDate) {
-      setError('Start and end dates are required');
-      return;
-    }
-    if (endDate < startDate) {
-      setError('End date cannot be before start date');
-      return;
-    }
-    setError(null);
+    const next = getFieldErrors();
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+
     await onSubmit({ delegateId, startDate, endDate });
     setDelegateId('');
     setStartDate('');
     setEndDate('');
+    setErrors({});
   }
 
   return (
     <form onSubmit={handleSubmit} className="card" noValidate>
       <h2>Create Delegation</h2>
-      {error && (
-        <div className="form-error" role="alert">
-          {error}
-        </div>
-      )}
       <div className="grid-3">
         <div className="form-field">
           <label className="form-label" htmlFor="delegate-user">
@@ -57,7 +63,16 @@ export const DelegationForm: React.FC<DelegationFormProps> = ({
             id="delegate-user"
             className="form-input"
             value={delegateId}
-            onChange={(e) => setDelegateId(e.target.value)}
+            onChange={(e) => {
+              setDelegateId(e.target.value);
+              if (e.target.value) setErrors((prev) => ({ ...prev, delegateId: undefined }));
+            }}
+            onBlur={() =>
+              setErrors((prev) => ({
+                ...prev,
+                delegateId: delegateId ? undefined : VALIDATION_MESSAGES.DELEGATE_REQUIRED,
+              }))
+            }
           >
             <option value="">Choose user...</option>
             {candidates.map((c) => (
@@ -66,6 +81,11 @@ export const DelegationForm: React.FC<DelegationFormProps> = ({
               </option>
             ))}
           </select>
+          {errors.delegateId && (
+            <div className="form-error" role="alert">
+              {errors.delegateId}
+            </div>
+          )}
         </div>
         <FormField
           id="del-start"
@@ -73,6 +93,13 @@ export const DelegationForm: React.FC<DelegationFormProps> = ({
           type="date"
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}
+          onBlur={() =>
+            setErrors((prev) => ({
+              ...prev,
+              startDate: startDate ? undefined : VALIDATION_MESSAGES.START_DATE_REQUIRED,
+            }))
+          }
+          error={errors.startDate}
         />
         <FormField
           id="del-end"
@@ -80,9 +107,20 @@ export const DelegationForm: React.FC<DelegationFormProps> = ({
           type="date"
           value={endDate}
           onChange={(e) => setEndDate(e.target.value)}
+          onBlur={() =>
+            setErrors((prev) => ({
+              ...prev,
+              endDate: !endDate
+                ? VALIDATION_MESSAGES.END_DATE_REQUIRED
+                : startDate && endDate < startDate
+                  ? VALIDATION_MESSAGES.END_BEFORE_START
+                  : undefined,
+            }))
+          }
+          error={errors.endDate}
         />
       </div>
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" disabled={isSubmitting || !isFormValid}>
         {isSubmitting ? 'Saving...' : 'Delegate Authority'}
       </Button>
     </form>

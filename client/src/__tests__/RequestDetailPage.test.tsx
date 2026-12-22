@@ -124,7 +124,8 @@ describe('RequestDetailPage, AuditTimeline, CommentModal & ConflictNotice', () =
 
     // Open reject modal and require comment
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    fireEvent.blur(screen.getByLabelText('Comment (required)'));
     expect(screen.getByText('Comment is required')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Comment (required)'), {

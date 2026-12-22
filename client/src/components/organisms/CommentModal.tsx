@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { VALIDATION_MESSAGES } from '../../utils/validation';
 import { Button } from '../atoms/Button';
 
 interface CommentModalProps {
@@ -21,10 +22,12 @@ export const CommentModal: React.FC<CommentModalProps> = ({
 
   if (!isOpen) return null;
 
+  const isValid = comment.trim().length > 0;
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!comment.trim()) {
-      setError('Comment is required');
+    if (!isValid) {
+      setError(VALIDATION_MESSAGES.COMMENT_REQUIRED);
       return;
     }
     setError(null);
@@ -45,7 +48,13 @@ export const CommentModal: React.FC<CommentModalProps> = ({
             className="form-input"
             rows={3}
             value={comment}
-            onChange={(e) => setComment(e.target.value)}
+            onChange={(e) => {
+              setComment(e.target.value);
+              if (e.target.value.trim()) setError(null);
+            }}
+            onBlur={() => {
+              if (!comment.trim()) setError(VALIDATION_MESSAGES.COMMENT_REQUIRED);
+            }}
             placeholder="Enter reason..."
           />
           {error && (
@@ -55,7 +64,7 @@ export const CommentModal: React.FC<CommentModalProps> = ({
           )}
         </div>
         <div className="pagination-controls">
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" disabled={isSubmitting || !isValid}>
             {isSubmitting ? 'Submitting...' : 'Confirm'}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>

@@ -40,6 +40,22 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
     setError(null);
   }, [requestType, initialSteps]);
 
+  function validateSteps(list: WorkflowStep[]): string | null {
+    if (list.length === 0) return 'At least one approval step is required.';
+    for (const step of list) {
+      if (step.escalationTimeoutMinutes < 1) {
+        return 'Escalation timeout must be at least 1 minute.';
+      }
+      if (step.approverType === 'Role' && !step.approverRole) {
+        return 'Please select a role for each Role-based step.';
+      }
+    }
+    return null;
+  }
+
+  const validationError = validateSteps(steps);
+  const displayError = error || validationError;
+
   function updateStep(index: number, patch: Partial<WorkflowStep>) {
     setSteps((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
   }
@@ -61,19 +77,10 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (steps.length === 0) {
-      setError('At least one approval step is required.');
+    const err = validateSteps(steps);
+    if (err) {
+      setError(err);
       return;
-    }
-    for (const step of steps) {
-      if (step.escalationTimeoutMinutes < 1) {
-        setError('Escalation timeout must be at least 1 minute.');
-        return;
-      }
-      if (step.approverType === 'Role' && !step.approverRole) {
-        setError('Please select a role for each Role-based step.');
-        return;
-      }
     }
     setError(null);
     onSave(steps);
@@ -92,9 +99,9 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
         </Button>
       </div>
 
-      {error && (
+      {displayError && (
         <div className="form-error" role="alert">
-          {error}
+          {displayError}
         </div>
       )}
 
@@ -273,7 +280,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
         </div>
       ))}
 
-      <Button type="submit" disabled={isSaving}>
+      <Button type="submit" disabled={isSaving || Boolean(validationError)}>
         {isSaving ? 'Saving...' : 'Save Workflow'}
       </Button>
     </form>

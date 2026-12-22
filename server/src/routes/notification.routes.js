@@ -21,7 +21,7 @@ router.get('/', authenticate, notificationController.listMyNotifications);
 /**
  * @swagger
  * /notifications/{id}/read:
- *   patch:
+ *   post:
  *     summary: Mark a notification as read
  *     tags: [Notifications]
  *     security:
@@ -30,7 +30,7 @@ router.get('/', authenticate, notificationController.listMyNotifications);
  *       200:
  *         description: Notification marked as read
  */
-router.patch('/:id/read', authenticate, notificationController.markAsRead);
+router.post('/:id/read', authenticate, notificationController.markAsRead);
 
 /**
  * @swagger
