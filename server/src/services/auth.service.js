@@ -1,8 +1,8 @@
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { User } = require('../models/user.model');
 const env = require('../config/env');
 const ApiError = require('../utils/ApiError');
+const { hashPassword, verifyPassword } = require('../utils/password');
 
 function mapUser(user) {
   return {
@@ -29,7 +29,7 @@ async function register({ name, email, password }) {
     throw new ApiError(409, 'EMAIL_EXISTS', 'An account with this email already exists');
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await hashPassword(password);
   const user = await User.create({
     name,
     email,
@@ -48,7 +48,7 @@ async function login({ email, password }) {
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   }
 
-  const isMatch = await bcrypt.compare(password, user.passwordHash);
+  const isMatch = await verifyPassword(password, user.passwordHash);
   if (!isMatch) {
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   }

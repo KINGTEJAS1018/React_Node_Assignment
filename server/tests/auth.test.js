@@ -1,8 +1,8 @@
 const request = require('supertest');
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const app = require('../src/app');
 const { User } = require('../src/models/user.model');
+const { hashPassword } = require('../src/utils/password');
 const env = require('../src/config/env');
 
 jest.mock('../src/models/user.model', () => ({
@@ -19,7 +19,7 @@ describe('Auth API', () => {
     jest.clearAllMocks();
   });
 
-  describe('POST /api/auth/register', () => {
+  describe('POST /api/v1/auth/register', () => {
     it('registers a new Employee and ignores role/managerId in body', async () => {
       User.findOne.mockResolvedValue(null);
       User.create.mockImplementation(async (data) => ({
@@ -29,7 +29,7 @@ describe('Auth API', () => {
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
       }));
 
-      const res = await request(app).post('/api/auth/register').send({
+      const res = await request(app).post('/api/v1/auth/register').send({
         name: 'Alice',
         email: 'Alice@Example.com',
         password: 'password123',
@@ -60,7 +60,7 @@ describe('Auth API', () => {
     });
 
     it('returns 400 validation error for invalid input', async () => {
-      const res = await request(app).post('/api/auth/register').send({
+      const res = await request(app).post('/api/v1/auth/register').send({
         name: 'A',
         email: 'not-an-email',
         password: '123',
@@ -75,7 +75,7 @@ describe('Auth API', () => {
     it('returns 409 when email already exists', async () => {
       User.findOne.mockResolvedValue({ _id: 'existing' });
 
-      const res = await request(app).post('/api/auth/register').send({
+      const res = await request(app).post('/api/v1/auth/register').send({
         name: 'Alice',
         email: 'alice@example.com',
         password: 'password123',
@@ -87,9 +87,9 @@ describe('Auth API', () => {
     });
   });
 
-  describe('POST /api/auth/login', () => {
+  describe('POST /api/v1/auth/login', () => {
     it('logs in valid user and returns JWT + mapped user', async () => {
-      const passwordHash = await bcrypt.hash('password123', 10);
+      const passwordHash = await hashPassword('password123');
       User.findOne.mockReturnValue({
         select: jest.fn().mockResolvedValue({
           _id: '507f1f77bcf86cd799439011',
@@ -103,7 +103,7 @@ describe('Auth API', () => {
         }),
       });
 
-      const res = await request(app).post('/api/auth/login').send({
+      const res = await request(app).post('/api/v1/auth/login').send({
         email: 'alice@example.com',
         password: 'password123',
       });
@@ -116,7 +116,7 @@ describe('Auth API', () => {
     });
 
     it('returns 401 on wrong password', async () => {
-      const passwordHash = await bcrypt.hash('password123', 10);
+      const passwordHash = await hashPassword('password123');
       User.findOne.mockReturnValue({
         select: jest.fn().mockResolvedValue({
           _id: '507f1f77bcf86cd799439011',
@@ -126,7 +126,7 @@ describe('Auth API', () => {
         }),
       });
 
-      const res = await request(app).post('/api/auth/login').send({
+      const res = await request(app).post('/api/v1/auth/login').send({
         email: 'alice@example.com',
         password: 'wrongpassword',
       });
@@ -137,7 +137,7 @@ describe('Auth API', () => {
     });
 
     it('returns 403 when account is inactive', async () => {
-      const passwordHash = await bcrypt.hash('password123', 10);
+      const passwordHash = await hashPassword('password123');
       User.findOne.mockReturnValue({
         select: jest.fn().mockResolvedValue({
           _id: '507f1f77bcf86cd799439011',
@@ -147,7 +147,7 @@ describe('Auth API', () => {
         }),
       });
 
-      const res = await request(app).post('/api/auth/login').send({
+      const res = await request(app).post('/api/v1/auth/login').send({
         email: 'alice@example.com',
         password: 'password123',
       });
@@ -157,9 +157,9 @@ describe('Auth API', () => {
     });
   });
 
-  describe('GET /api/auth/me & POST /api/auth/logout', () => {
+  describe('GET /api/v1/auth/me & POST /api/v1/auth/logout', () => {
     it('returns 401 when no token is provided', async () => {
-      const res = await request(app).get('/api/auth/me');
+      const res = await request(app).get('/api/v1/auth/me');
 
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
@@ -168,7 +168,7 @@ describe('Auth API', () => {
 
     it('returns 401 when token is invalid', async () => {
       const res = await request(app)
-        .get('/api/auth/me')
+        .get('/api/v1/auth/me')
         .set('Authorization', 'Bearer invalid.token.here');
 
       expect(res.status).toBe(401);
@@ -189,7 +189,7 @@ describe('Auth API', () => {
       });
 
       const res = await request(app)
-        .get('/api/auth/me')
+        .get('/api/v1/auth/me')
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
@@ -197,20 +197,19 @@ describe('Auth API', () => {
       expect(res.body.data.user.email).toBe('alice@example.com');
     });
 
-    it('logs out authenticated user', async () => {
+    it('logs out authenticated user with 204', async () => {
       const token = jwt.sign({ sub: '507f1f77bcf86cd799439011', role: 'Employee' }, env.jwtSecret);
       const res = await request(app)
-        .post('/api/auth/logout')
+        .post('/api/v1/auth/logout')
         .set('Authorization', `Bearer ${token}`);
 
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
+      expect(res.status).toBe(204);
     });
 
     it('returns 403 when Employee calls Admin-only endpoint and 200 for Admin', async () => {
       const empToken = jwt.sign({ sub: '507f1f77bcf86cd799439011', role: 'Employee' }, env.jwtSecret);
       const empRes = await request(app)
-        .get('/api/auth/admin-check')
+        .get('/api/v1/auth/admin-check')
         .set('Authorization', `Bearer ${empToken}`);
 
       expect(empRes.status).toBe(403);
@@ -218,7 +217,7 @@ describe('Auth API', () => {
 
       const adminToken = jwt.sign({ sub: '507f1f77bcf86cd799439012', role: 'Admin' }, env.jwtSecret);
       const adminRes = await request(app)
-        .get('/api/auth/admin-check')
+        .get('/api/v1/auth/admin-check')
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(adminRes.status).toBe(200);
@@ -227,12 +226,12 @@ describe('Auth API', () => {
 
     it('checks email availability', async () => {
       User.findOne.mockResolvedValueOnce(null);
-      const availRes = await request(app).get('/api/auth/check-email?email=new@example.com');
+      const availRes = await request(app).get('/api/v1/auth/check-email?email=new@example.com');
       expect(availRes.status).toBe(200);
       expect(availRes.body.data.available).toBe(true);
 
       User.findOne.mockResolvedValueOnce({ _id: 'existing' });
-      const takenRes = await request(app).get('/api/auth/check-email?email=taken@example.com');
+      const takenRes = await request(app).get('/api/v1/auth/check-email?email=taken@example.com');
       expect(takenRes.status).toBe(200);
       expect(takenRes.body.data.available).toBe(false);
     });
