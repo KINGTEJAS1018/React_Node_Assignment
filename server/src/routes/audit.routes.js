@@ -18,18 +18,4 @@ const router = express.Router();
  */
 router.get('/', authenticate, authorize('HR', 'Admin'), auditController.listAuditEntries);
 
-/**
- * @swagger
- * /audit/requests:
- *   get:
- *     summary: List all organisation requests with filters (HR / Admin)
- *     tags: [Audit]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Paginated organisation requests
- */
-router.get('/requests', authenticate, authorize('HR', 'Admin'), auditController.listAllRequests);
-
 module.exports = router;

@@ -20,7 +20,7 @@ async function login(req, res, next) {
 }
 
 async function logout(_req, res) {
-  return sendSuccess(res, { message: 'Logged out successfully' }, 200);
+  return res.status(204).send();
 }
 
 async function getMe(req, res, next) {

@@ -29,7 +29,7 @@ export const usersApi = baseApi.injectEndpoints({
       AdminUser,
       { id: string; role?: UserRole; managerId?: string | null; leaveBalance?: number }
     >({
-      query: ({ id, ...body }) => ({ url: `/users/${id}`, method: 'PATCH', body }),
+      query: ({ id, ...body }) => ({ url: `/users/${id}`, method: 'PUT', body }),
       transformResponse: (res: ApiSuccessResponse<AdminUser>) => res.data,
       invalidatesTags: ['Users'],
     }),
@@ -37,7 +37,7 @@ export const usersApi = baseApi.injectEndpoints({
       { items: ManagerChangeRequestItem[]; pagination: PaginationMeta },
       { page?: number; limit?: number }
     >({
-      query: (params) => ({ url: '/manager-requests/my', params }),
+      query: (params) => ({ url: '/manager-change-requests', params }),
       transformResponse: (res: ApiSuccessResponse<ManagerChangeRequestItem[]>) => ({
         items: res.data,
         pagination: res.pagination!,
@@ -48,7 +48,7 @@ export const usersApi = baseApi.injectEndpoints({
       { items: ManagerChangeRequestItem[]; pagination: PaginationMeta },
       { page?: number; limit?: number; status?: string }
     >({
-      query: (params) => ({ url: '/manager-requests', params }),
+      query: (params) => ({ url: '/manager-change-requests', params }),
       transformResponse: (res: ApiSuccessResponse<ManagerChangeRequestItem[]>) => ({
         items: res.data,
         pagination: res.pagination!,
@@ -59,7 +59,7 @@ export const usersApi = baseApi.injectEndpoints({
       ManagerChangeRequestItem,
       { requestedManagerId: string; reason: string }
     >({
-      query: (body) => ({ url: '/manager-requests', method: 'POST', body }),
+      query: (body) => ({ url: '/manager-change-requests', method: 'POST', body }),
       transformResponse: (res: ApiSuccessResponse<ManagerChangeRequestItem>) => res.data,
       invalidatesTags: ['ManagerRequests'],
     }),
@@ -68,7 +68,7 @@ export const usersApi = baseApi.injectEndpoints({
       { id: string; decision: 'Approved' | 'Rejected'; comment?: string }
     >({
       query: ({ id, ...body }) => ({
-        url: `/manager-requests/${id}/decide`,
+        url: `/manager-change-requests/${id}/decide`,
         method: 'POST',
         body,
       }),

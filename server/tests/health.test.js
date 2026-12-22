@@ -16,7 +16,7 @@ describe('Health API', () => {
       timestamp: '2026-01-01T00:00:00.000Z',
     });
 
-    const res = await request(app).get('/api/health');
+    const res = await request(app).get('/api/v1/health');
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -25,7 +25,7 @@ describe('Health API', () => {
   });
 
   it('returns 503 DOWN when database is disconnected', async () => {
-    const res = await request(app).get('/api/health');
+    const res = await request(app).get('/api/v1/health');
 
     expect(mongoose.connection.readyState).toBe(0);
     expect(res.status).toBe(503);
@@ -35,7 +35,7 @@ describe('Health API', () => {
   });
 
   it('returns 404 consistent error on unknown route', async () => {
-    const res = await request(app).get('/api/unknown-route');
+    const res = await request(app).get('/api/v1/unknown-route');
 
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);

@@ -2,7 +2,7 @@ const express = require('express');
 const authController = require('../controllers/auth.controller');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
 const { validate } = require('../middleware/validate.middleware');
-const { registerSchema, loginSchema } = require('../utils/validation');
+const { registerValidator, loginValidator } = require('../utils/validation');
 const { sendSuccess } = require('../utils/response');
 
 const router = express.Router();
@@ -32,7 +32,7 @@ const router = express.Router();
  *       409:
  *         description: Email already exists
  */
-router.post('/register', validate(registerSchema), authController.register);
+router.post('/register', validate(registerValidator), authController.register);
 
 /**
  * @swagger
@@ -56,7 +56,7 @@ router.post('/register', validate(registerSchema), authController.register);
  *       401:
  *         description: Invalid credentials
  */
-router.post('/login', validate(loginSchema), authController.login);
+router.post('/login', validate(loginValidator), authController.login);
 
 /**
  * @swagger
@@ -67,7 +67,7 @@ router.post('/login', validate(loginSchema), authController.login);
  *     security:
  *       - bearerAuth: []
  *     responses:
- *       200:
+ *       204:
  *         description: Logged out successfully
  *       401:
  *         description: Unauthorized

@@ -1,6 +1,10 @@
 const { Workflow, REQUEST_TYPES } = require('../models/workflow.model');
 const ApiError = require('../utils/ApiError');
 
+function isObjectIdLike(val) {
+  return typeof val === 'string' && /^[0-9a-fA-F]{24}$/.test(val);
+}
+
 function mapWorkflow(wf) {
   return {
     id: String(wf._id),
@@ -46,6 +50,34 @@ async function getWorkflowByType(requestType) {
     return { id: null, requestType, steps: [], updatedAt: null };
   }
   return mapWorkflow(wf);
+}
+
+async function getWorkflowByIdOrType(idOrType) {
+  if (REQUEST_TYPES.includes(idOrType)) {
+    return getWorkflowByType(idOrType);
+  }
+  if (!isObjectIdLike(idOrType)) {
+    throw new ApiError(400, 'INVALID_REQUEST_TYPE', 'Invalid workflow identifier or request type');
+  }
+  const wf = await Workflow.findById(idOrType);
+  if (!wf) {
+    throw new ApiError(404, 'WORKFLOW_NOT_FOUND', 'Workflow not found');
+  }
+  return mapWorkflow(wf);
+}
+
+async function updateWorkflowByIdOrType(idOrType, steps, adminId) {
+  if (REQUEST_TYPES.includes(idOrType)) {
+    return upsertWorkflow(idOrType, steps, adminId);
+  }
+  if (!isObjectIdLike(idOrType)) {
+    throw new ApiError(400, 'INVALID_REQUEST_TYPE', 'Invalid workflow identifier or request type');
+  }
+  const existing = await Workflow.findById(idOrType);
+  if (!existing) {
+    throw new ApiError(404, 'WORKFLOW_NOT_FOUND', 'Workflow not found');
+  }
+  return upsertWorkflow(existing.requestType, steps, adminId);
 }
 
 async function upsertWorkflow(requestType, steps, adminId) {
@@ -123,7 +155,9 @@ async function evaluateWorkflow(requestType, context) {
 module.exports = {
   listWorkflows,
   getWorkflowByType,
+  getWorkflowByIdOrType,
   upsertWorkflow,
+  updateWorkflowByIdOrType,
   evaluateWorkflow,
   matchesCondition,
   mapWorkflow,

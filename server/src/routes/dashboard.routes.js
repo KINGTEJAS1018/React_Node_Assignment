@@ -6,7 +6,7 @@ const router = express.Router();
 
 /**
  * @swagger
- * /dashboard:
+ * /dashboard/summary:
  *   get:
  *     summary: Get role-adapted dashboard summary and recent requests
  *     tags: [Dashboard]
@@ -16,6 +16,6 @@ const router = express.Router();
  *       200:
  *         description: Dashboard summary
  */
-router.get('/', authenticate, dashboardController.getDashboard);
+router.get('/summary', authenticate, dashboardController.getDashboard);
 
 module.exports = router;

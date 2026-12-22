@@ -1,5 +1,5 @@
 const delegationService = require('../services/delegation.service');
-const { sendSuccess, sendPaginated } = require('../utils/response');
+const { sendSuccess, sendPaginated, parsePagination } = require('../utils/response');
 
 async function createDelegation(req, res, next) {
   try {
@@ -12,8 +12,7 @@ async function createDelegation(req, res, next) {
 
 async function listMyDelegations(req, res, next) {
   try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+    const { page, limit } = parsePagination(req.query);
     const { items, pagination } = await delegationService.listMyDelegations(
       req.user.id,
       { page, limit }
@@ -26,8 +25,8 @@ async function listMyDelegations(req, res, next) {
 
 async function revokeDelegation(req, res, next) {
   try {
-    const updated = await delegationService.revokeDelegation(req.params.id, req.user.id);
-    return sendSuccess(res, updated);
+    await delegationService.revokeDelegation(req.params.id, req.user.id);
+    return res.status(204).send();
   } catch (err) {
     return next(err);
   }

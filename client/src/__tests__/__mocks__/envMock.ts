@@ -1,3 +1,3 @@
 export const env = {
-  apiBaseUrl: 'http://localhost:5000/api',
+  apiBaseUrl: 'http://localhost:5000/api/v1',
 };

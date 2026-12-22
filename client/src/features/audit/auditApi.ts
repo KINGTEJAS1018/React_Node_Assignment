@@ -54,7 +54,7 @@ export const auditApi = baseApi.injectEndpoints({
         search?: string;
       }
     >({
-      query: (params) => ({ url: '/audit/requests', params }),
+      query: (params) => ({ url: '/requests/all', params }),
       transformResponse: (res: ApiSuccessResponse<OrgRequestRow[]>) => ({
         items: res.data,
         pagination: res.pagination!,

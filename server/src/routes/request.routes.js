@@ -1,18 +1,19 @@
 const express = require('express');
 const requestController = require('../controllers/request.controller');
+const auditController = require('../controllers/audit.controller');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
 const { validate } = require('../middleware/validate.middleware');
 const {
-  createRequestSchema,
-  commentActionSchema,
-  versionBodySchema,
+  createRequestValidator,
+  requestActionValidator,
+  versionBodyValidator,
 } = require('../utils/validation');
 
 const router = express.Router();
 
 /**
  * @swagger
- * /requests/my:
+ * /requests:
  *   get:
  *     summary: List current user's requests (paginated)
  *     tags: [Requests]
@@ -22,7 +23,7 @@ const router = express.Router();
  *       200:
  *         description: Paginated requests
  */
-router.get('/my', authenticate, requestController.getMyRequests);
+router.get('/', authenticate, requestController.getMyRequests);
 
 /**
  * @swagger
@@ -36,21 +37,21 @@ router.get('/my', authenticate, requestController.getMyRequests);
  *       200:
  *         description: Paginated inbox requests
  */
-router.get('/inbox', authenticate, authorize('Manager', 'HR', 'Admin'), requestController.getInbox);
+router.get('/inbox', authenticate, authorize('Manager', 'HR'), requestController.getInbox);
 
 /**
  * @swagger
- * /requests/balance:
+ * /requests/all:
  *   get:
- *     summary: Get current user's leave balance summary
+ *     summary: List all organisation requests with filters (HR / Admin)
  *     tags: [Requests]
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Leave balance summary
+ *         description: Paginated organisation requests
  */
-router.get('/balance', authenticate, requestController.getLeaveBalance);
+router.get('/all', authenticate, authorize('HR', 'Admin'), auditController.listAllRequests);
 
 /**
  * @swagger
@@ -64,7 +65,13 @@ router.get('/balance', authenticate, requestController.getLeaveBalance);
  *       201:
  *         description: Request created
  */
-router.post('/', authenticate, validate(createRequestSchema), requestController.createRequest);
+router.post(
+  '/',
+  authenticate,
+  authorize('Employee', 'Manager', 'HR'),
+  validate(createRequestValidator),
+  requestController.createRequest
+);
 
 /**
  * @swagger
@@ -87,6 +94,44 @@ router.get('/:id', authenticate, requestController.getRequestById);
 
 /**
  * @swagger
+ * /requests/{id}/history:
+ *   get:
+ *     summary: Get immutable audit timeline for a request
+ *     tags: [Requests]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Request audit timeline
+ */
+router.get('/:id/history', authenticate, requestController.getRequestHistory);
+
+/**
+ * @swagger
+ * /requests/{id}:
+ *   put:
+ *     summary: Edit and resubmit a Sent Back request
+ *     tags: [Requests]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Request resubmitted
+ */
+router.put('/:id', authenticate, validate(createRequestValidator), requestController.resubmitRequest);
+
+/**
+ * @swagger
  * /requests/{id}/withdraw:
  *   post:
  *     summary: Withdraw a Pending or Sent Back request
@@ -106,61 +151,24 @@ router.post('/:id/withdraw', authenticate, requestController.withdrawRequest);
 
 /**
  * @swagger
- * /requests/{id}/approve:
+ * /requests/{id}/actions:
  *   post:
- *     summary: Approve the current workflow step
+ *     summary: Approve, reject, or send back the current workflow step
  *     tags: [Requests]
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
  *     responses:
  *       200:
- *         description: Request approved or advanced to next step
+ *         description: Action applied
  *       409:
  *         description: Concurrent modification conflict
  */
-router.post('/:id/approve', authenticate, validate(versionBodySchema), requestController.approveRequest);
-
-/**
- * @swagger
- * /requests/{id}/reject:
- *   post:
- *     summary: Reject the request with a mandatory comment
- *     tags: [Requests]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Request rejected
- */
-router.post('/:id/reject', authenticate, validate(commentActionSchema), requestController.rejectRequest);
-
-/**
- * @swagger
- * /requests/{id}/send-back:
- *   post:
- *     summary: Send the request back to the owner with a mandatory comment
- *     tags: [Requests]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Request sent back
- */
-router.post('/:id/send-back', authenticate, validate(commentActionSchema), requestController.sendBackRequest);
-
-/**
- * @swagger
- * /requests/{id}/resubmit:
- *   post:
- *     summary: Edit and resubmit a Sent Back request
- *     tags: [Requests]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Request resubmitted
- */
-router.post('/:id/resubmit', authenticate, validate(createRequestSchema), requestController.resubmitRequest);
+router.post('/:id/actions', authenticate, validate(requestActionValidator), requestController.performAction);
 
 /**
  * @swagger
@@ -174,6 +182,6 @@ router.post('/:id/resubmit', authenticate, validate(createRequestSchema), reques
  *       200:
  *         description: Leave cancelled and balance restored
  */
-router.post('/:id/cancel', authenticate, validate(versionBodySchema), requestController.cancelRequest);
+router.post('/:id/cancel', authenticate, validate(versionBodyValidator), requestController.cancelRequest);
 
 module.exports = router;

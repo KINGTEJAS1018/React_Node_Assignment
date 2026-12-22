@@ -5,6 +5,7 @@ const { User } = require('../src/models/user.model');
 const { Request } = require('../src/models/request.model');
 const { AuditEntry } = require('../src/models/auditEntry.model');
 const workflowService = require('../src/services/workflow.service');
+const delegationService = require('../src/services/delegation.service');
 const env = require('../src/config/env');
 
 jest.mock('../src/models/user.model', () => ({
@@ -35,6 +36,7 @@ jest.mock('../src/models/auditEntry.model', () => ({
 }));
 
 jest.mock('../src/services/workflow.service');
+jest.mock('../src/services/delegation.service');
 
 describe('Requests API', () => {
   const empId = '507f1f77bcf86cd799439012';
@@ -43,13 +45,14 @@ describe('Requests API', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    delegationService.isActiveDelegateFor.mockResolvedValue(false);
   });
 
   it('rejects request if employee has no reporting manager', async () => {
     User.findById.mockResolvedValue({ _id: empId, managerId: null, leaveBalance: 10 });
 
     const res = await request(app)
-      .post('/api/requests')
+      .post('/api/v1/requests')
       .set('Authorization', `Bearer ${empToken}`)
       .send({
         type: 'Leave',
@@ -68,7 +71,7 @@ describe('Requests API', () => {
     Request.findOne.mockResolvedValue({ _id: 'existing-overlap' });
 
     const res = await request(app)
-      .post('/api/requests')
+      .post('/api/v1/requests')
       .set('Authorization', `Bearer ${empToken}`)
       .send({
         type: 'Work From Home',
@@ -87,7 +90,7 @@ describe('Requests API', () => {
     Request.find.mockResolvedValue([]);
 
     const res = await request(app)
-      .post('/api/requests')
+      .post('/api/v1/requests')
       .set('Authorization', `Bearer ${empToken}`)
       .send({
         type: 'Leave',
@@ -150,7 +153,7 @@ describe('Requests API', () => {
     });
 
     const createRes = await request(app)
-      .post('/api/requests')
+      .post('/api/v1/requests')
       .set('Authorization', `Bearer ${empToken}`)
       .send({
         type: 'Expense Claim',
@@ -178,7 +181,7 @@ describe('Requests API', () => {
       });
 
     const withdrawRes = await request(app)
-      .post(`/api/requests/${createdDoc._id}/withdraw`)
+      .post(`/api/v1/requests/${createdDoc._id}/withdraw`)
       .set('Authorization', `Bearer ${empToken}`);
 
     expect(withdrawRes.status).toBe(200);
@@ -200,7 +203,7 @@ describe('Requests API', () => {
     Request.countDocuments.mockResolvedValue(0);
 
     const listRes = await request(app)
-      .get('/api/requests/my?page=1&limit=5')
+      .get('/api/v1/requests?page=1&size=5')
       .set('Authorization', `Bearer ${empToken}`);
     expect(listRes.status).toBe(200);
     expect(listRes.body.pagination.total).toBe(0);
@@ -208,7 +211,7 @@ describe('Requests API', () => {
     User.findById.mockResolvedValue({ _id: empId, leaveBalance: 20 });
     Request.find.mockResolvedValueOnce([{ days: 4 }]);
     const balRes = await request(app)
-      .get('/api/requests/balance')
+      .get('/api/v1/leave-balance')
       .set('Authorization', `Bearer ${empToken}`);
     expect(balRes.status).toBe(200);
     expect(balRes.body.data).toEqual({ total: 20, pending: 4, available: 16 });
@@ -240,7 +243,7 @@ describe('Requests API', () => {
     });
 
     const res = await request(app)
-      .get('/api/requests/507f1f77bcf86cd799439055')
+      .get('/api/v1/requests/507f1f77bcf86cd799439055')
       .set('Authorization', `Bearer ${empToken}`);
 
     expect(res.status).toBe(200);
@@ -252,7 +255,7 @@ describe('Requests API', () => {
       }),
     });
     const forbiddenRes = await request(app)
-      .get('/api/requests/507f1f77bcf86cd799439055')
+      .get('/api/v1/requests/507f1f77bcf86cd799439055')
       .set('Authorization', `Bearer ${empToken}`);
     expect(forbiddenRes.status).toBe(403);
 
@@ -262,12 +265,12 @@ describe('Requests API', () => {
       status: 'Approved',
     });
     const badWithdraw = await request(app)
-      .post('/api/requests/507f1f77bcf86cd799439055/withdraw')
+      .post('/api/v1/requests/507f1f77bcf86cd799439055/withdraw')
       .set('Authorization', `Bearer ${empToken}`);
     expect(badWithdraw.status).toBe(400);
 
     const invalidCreate = await request(app)
-      .post('/api/requests')
+      .post('/api/v1/requests')
       .set('Authorization', `Bearer ${empToken}`)
       .send({
         type: 'Leave',
@@ -278,7 +281,7 @@ describe('Requests API', () => {
     expect(invalidCreate.status).toBe(400);
 
     const invalidExpense = await request(app)
-      .post('/api/requests')
+      .post('/api/v1/requests')
       .set('Authorization', `Bearer ${empToken}`)
       .send({
         type: 'Expense Claim',
@@ -300,7 +303,7 @@ describe('Requests API', () => {
     });
     Request.countDocuments.mockResolvedValueOnce(0);
     const filteredList = await request(app)
-      .get('/api/requests/my?status=Pending&type=Leave&search=trip&sortBy=requestNumber&sortOrder=asc')
+      .get('/api/v1/requests?status=Pending&type=Leave&search=trip&sort=requestNumber:asc')
       .set('Authorization', `Bearer ${empToken}`);
     expect(filteredList.status).toBe(200);
 
@@ -334,7 +337,7 @@ describe('Requests API', () => {
     });
 
     const leaveRes = await request(app)
-      .post('/api/requests')
+      .post('/api/v1/requests')
       .set('Authorization', `Bearer ${empToken}`)
       .send({
         type: 'Leave',
@@ -368,9 +371,37 @@ describe('Requests API', () => {
       }),
     });
     const detailRes = await request(app)
-      .get('/api/requests/r9')
+      .get('/api/v1/requests/r9')
       .set('Authorization', `Bearer ${mgrToken}`);
     expect(detailRes.status).toBe(200);
     expect(detailRes.body.data.permissions.canApprove).toBe(true);
+  });
+
+  it('gets request audit history via /history endpoint', async () => {
+    Request.findById.mockReturnValueOnce({
+      populate: jest.fn().mockReturnValue({
+        populate: jest.fn().mockResolvedValue({
+          _id: 'r9',
+          requestNumber: 2049,
+          ownerId: { _id: empId, name: 'Alex' },
+          type: 'Leave',
+          status: 'Pending',
+          currentStepIndex: 0,
+          steps: [{ order: 1, approverType: 'ReportingManager', approverId: { _id: mgrId, name: 'Priya' }, status: 'Pending' }],
+        }),
+      }),
+    });
+    AuditEntry.find.mockReturnValueOnce({
+      populate: jest.fn().mockReturnValue({
+        populate: jest.fn().mockReturnValue({
+          sort: jest.fn().mockResolvedValue([{ _id: 'h1', action: 'Raised', actorId: { name: 'Alex' }, createdAt: new Date() }]),
+        }),
+      }),
+    });
+    const historyRes = await request(app)
+      .get('/api/v1/requests/r9/history')
+      .set('Authorization', `Bearer ${empToken}`);
+    expect(historyRes.status).toBe(200);
+    expect(historyRes.body.data).toHaveLength(1);
   });
 });

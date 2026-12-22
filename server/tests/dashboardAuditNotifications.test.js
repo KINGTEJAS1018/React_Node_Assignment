@@ -72,7 +72,7 @@ describe('Dashboard, Audit & Notifications APIs', () => {
       });
 
     const empRes = await request(app)
-      .get('/api/dashboard')
+      .get('/api/v1/dashboard/summary')
       .set('Authorization', `Bearer ${empToken}`);
     expect(empRes.status).toBe(200);
     expect(empRes.body.data.role).toBe('Employee');
@@ -88,7 +88,7 @@ describe('Dashboard, Audit & Notifications APIs', () => {
     delegationService.getActiveDelegatorIds.mockResolvedValueOnce([]);
 
     const mgrRes = await request(app)
-      .get('/api/dashboard')
+      .get('/api/v1/dashboard/summary')
       .set('Authorization', `Bearer ${mgrToken}`);
     expect(mgrRes.status).toBe(200);
     expect(mgrRes.body.data.pendingApprovalsCount).toBe(3);
@@ -103,7 +103,7 @@ describe('Dashboard, Audit & Notifications APIs', () => {
     User.countDocuments.mockResolvedValueOnce(12);
 
     const hrRes = await request(app)
-      .get('/api/dashboard')
+      .get('/api/v1/dashboard/summary')
       .set('Authorization', `Bearer ${hrToken}`);
     expect(hrRes.status).toBe(200);
     expect(hrRes.body.data.activeUsersCount).toBe(12);
@@ -111,7 +111,7 @@ describe('Dashboard, Audit & Notifications APIs', () => {
 
   it('lists audit entries and all requests for HR/Admin and blocks Employee', async () => {
     const forbidden = await request(app)
-      .get('/api/audit')
+      .get('/api/v1/audit')
       .set('Authorization', `Bearer ${empToken}`);
     expect(forbidden.status).toBe(403);
 
@@ -138,7 +138,7 @@ describe('Dashboard, Audit & Notifications APIs', () => {
     AuditEntry.countDocuments.mockResolvedValueOnce(1);
 
     const auditRes = await request(app)
-      .get('/api/audit?entityType=Request&action=Approved')
+      .get('/api/v1/audit?entityType=Request&action=Approved')
       .set('Authorization', `Bearer ${hrToken}`);
     expect(auditRes.status).toBe(200);
     expect(auditRes.body.data).toHaveLength(1);
@@ -157,7 +157,7 @@ describe('Dashboard, Audit & Notifications APIs', () => {
     Request.countDocuments.mockResolvedValueOnce(1);
 
     const allReqsRes = await request(app)
-      .get('/api/audit/requests?type=Leave&status=Pending&startDate=2026-12-01&endDate=2026-12-31&search=trip')
+      .get('/api/v1/requests/all?type=Leave&status=Pending&startDate=2026-12-01&endDate=2026-12-31&search=trip')
       .set('Authorization', `Bearer ${hrToken}`);
     expect(allReqsRes.status).toBe(200);
     expect(allReqsRes.body.data).toHaveLength(1);
@@ -174,7 +174,7 @@ describe('Dashboard, Audit & Notifications APIs', () => {
     Notification.countDocuments.mockResolvedValueOnce(1);
 
     const listRes = await request(app)
-      .get('/api/notifications')
+      .get('/api/v1/notifications')
       .set('Authorization', `Bearer ${empToken}`);
     expect(listRes.status).toBe(200);
     expect(listRes.body.data.unreadCount).toBe(1);
@@ -188,20 +188,20 @@ describe('Dashboard, Audit & Notifications APIs', () => {
     });
 
     const readRes = await request(app)
-      .patch('/api/notifications/n1/read')
+      .post('/api/v1/notifications/n1/read')
       .set('Authorization', `Bearer ${empToken}`);
     expect(readRes.status).toBe(200);
     expect(readRes.body.data.isRead).toBe(true);
 
     Notification.findOneAndUpdate.mockResolvedValueOnce(null);
     const notFoundRead = await request(app)
-      .patch('/api/notifications/missing/read')
+      .post('/api/v1/notifications/missing/read')
       .set('Authorization', `Bearer ${empToken}`);
     expect(notFoundRead.status).toBe(404);
 
     Notification.updateMany.mockResolvedValueOnce({});
     const readAllRes = await request(app)
-      .post('/api/notifications/read-all')
+      .post('/api/v1/notifications/read-all')
       .set('Authorization', `Bearer ${empToken}`);
     expect(readAllRes.status).toBe(200);
   });

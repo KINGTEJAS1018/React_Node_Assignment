@@ -13,6 +13,7 @@ jest.mock('../src/models/workflow.model', () => ({
   Workflow: {
     find: jest.fn(),
     findOne: jest.fn(),
+    findById: jest.fn(),
     findOneAndUpdate: jest.fn(),
   },
 }));
@@ -27,7 +28,7 @@ describe('Workflows API & Evaluation', () => {
 
   it('lists workflows for Admin and blocks non-Admin', async () => {
     const empRes = await request(app)
-      .get('/api/workflows')
+      .get('/api/v1/workflows')
       .set('Authorization', `Bearer ${empToken}`);
     expect(empRes.status).toBe(403);
 
@@ -51,7 +52,7 @@ describe('Workflows API & Evaluation', () => {
     });
 
     const res = await request(app)
-      .get('/api/workflows')
+      .get('/api/v1/workflows')
       .set('Authorization', `Bearer ${adminToken}`);
 
     expect(res.status).toBe(200);
@@ -61,7 +62,7 @@ describe('Workflows API & Evaluation', () => {
 
   it('upserts workflow with validation', async () => {
     const badRes = await request(app)
-      .put('/api/workflows/Leave')
+      .put('/api/v1/workflows/Leave')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ steps: [] });
     expect(badRes.status).toBe(400);
@@ -89,7 +90,7 @@ describe('Workflows API & Evaluation', () => {
     });
 
     const res = await request(app)
-      .put('/api/workflows/Leave')
+      .put('/api/v1/workflows/Leave')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         steps: [
@@ -138,13 +139,13 @@ describe('Workflows API & Evaluation', () => {
   it('gets workflow by type and tests condition operators', async () => {
     Workflow.findOne.mockResolvedValueOnce(null);
     const getRes = await request(app)
-      .get('/api/workflows/Leave')
+      .get('/api/v1/workflows/Leave')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(getRes.status).toBe(200);
     expect(getRes.body.data.steps).toEqual([]);
 
     const badTypeRes = await request(app)
-      .get('/api/workflows/InvalidType')
+      .get('/api/v1/workflows/InvalidType')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(badTypeRes.status).toBe(400);
 
@@ -165,5 +166,66 @@ describe('Workflows API & Evaluation', () => {
     await expect(workflowService.evaluateWorkflow('Leave', { days: 1 })).rejects.toThrow(
       'No workflow approval steps match this Leave request'
     );
+
+    Workflow.findOneAndUpdate.mockResolvedValueOnce({
+      _id: '507f1f77bcf86cd799439051',
+      requestType: 'Work From Home',
+      steps: [
+        {
+          order: 1,
+          approverType: 'ReportingManager',
+          approverRole: null,
+          escalationTimeoutMinutes: 60,
+          condition: { field: null, operator: null, value: null },
+        },
+      ],
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    const postWf = await request(app)
+      .post('/api/v1/workflows')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        requestType: 'Work From Home',
+        steps: [{ approverType: 'ReportingManager', escalationTimeoutMinutes: 60 }],
+      });
+    expect(postWf.status).toBe(201);
+
+    Workflow.findById.mockResolvedValueOnce({
+      _id: '507f1f77bcf86cd799439051',
+      requestType: 'Work From Home',
+      steps: [],
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    const byIdRes = await request(app)
+      .get('/api/v1/workflows/507f1f77bcf86cd799439051')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(byIdRes.status).toBe(200);
+    expect(byIdRes.body.data.requestType).toBe('Work From Home');
+
+    Workflow.findById.mockResolvedValueOnce({
+      _id: '507f1f77bcf86cd799439051',
+      requestType: 'Work From Home',
+    });
+    Workflow.findOneAndUpdate.mockResolvedValueOnce({
+      _id: '507f1f77bcf86cd799439051',
+      requestType: 'Work From Home',
+      steps: [
+        {
+          order: 1,
+          approverType: 'ReportingManager',
+          approverRole: null,
+          escalationTimeoutMinutes: 120,
+          condition: { field: null, operator: null, value: null },
+        },
+      ],
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    const putByIdRes = await request(app)
+      .put('/api/v1/workflows/507f1f77bcf86cd799439051')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        steps: [{ approverType: 'ReportingManager', escalationTimeoutMinutes: 120 }],
+      });
+    expect(putByIdRes.status).toBe(200);
   });
 });

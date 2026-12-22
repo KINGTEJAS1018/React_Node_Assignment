@@ -1,6 +1,6 @@
 const requestService = require('../services/request.service');
 const lifecycleService = require('../services/lifecycle.service');
-const { sendSuccess, sendPaginated } = require('../utils/response');
+const { sendSuccess, sendPaginated, parsePagination } = require('../utils/response');
 
 async function createRequest(req, res, next) {
   try {
@@ -13,16 +13,15 @@ async function createRequest(req, res, next) {
 
 async function getMyRequests(req, res, next) {
   try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+    const { page, limit, sortBy, sortOrder } = parsePagination(req.query);
     const { items, pagination } = await requestService.getMyRequests(req.user.id, {
       page,
       limit,
       status: req.query.status,
       type: req.query.type,
       search: req.query.search,
-      sortBy: req.query.sortBy,
-      sortOrder: req.query.sortOrder,
+      sortBy,
+      sortOrder,
     });
     return sendPaginated(res, items, pagination);
   } catch (err) {
@@ -52,6 +51,19 @@ async function getRequestById(req, res, next) {
   }
 }
 
+async function getRequestHistory(req, res, next) {
+  try {
+    const data = await requestService.getRequestById(
+      req.params.id,
+      req.user.id,
+      req.user.role
+    );
+    return sendSuccess(res, data.auditTrail);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function withdrawRequest(req, res, next) {
   try {
     const updated = await requestService.withdrawRequest(req.params.id, req.user.id);
@@ -63,8 +75,7 @@ async function withdrawRequest(req, res, next) {
 
 async function getInbox(req, res, next) {
   try {
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+    const { page, limit, sortOrder } = parsePagination(req.query);
     const { items, pagination } = await requestService.getInboxRequests(
       req.user.id,
       req.user.role,
@@ -73,7 +84,7 @@ async function getInbox(req, res, next) {
         limit,
         type: req.query.type,
         search: req.query.search,
-        sortOrder: req.query.sortOrder,
+        sortOrder,
       }
     );
     return sendPaginated(res, items, pagination);
@@ -82,46 +93,36 @@ async function getInbox(req, res, next) {
   }
 }
 
-async function approveRequest(req, res, next) {
+async function performAction(req, res, next) {
   try {
-    const updated = await lifecycleService.approveRequest(
-      req.params.id,
-      req.user.id,
-      req.user.role,
-      req.body?.version
-    );
-    return sendSuccess(res, updated);
-  } catch (err) {
-    return next(err);
-  }
-}
-
-async function rejectRequest(req, res, next) {
-  try {
-    const updated = await lifecycleService.rejectOrSendBack(
-      req.params.id,
-      req.user.id,
-      req.user.role,
-      'Rejected',
-      req.body.comment,
-      req.body.version
-    );
-    return sendSuccess(res, updated);
-  } catch (err) {
-    return next(err);
-  }
-}
-
-async function sendBackRequest(req, res, next) {
-  try {
-    const updated = await lifecycleService.rejectOrSendBack(
-      req.params.id,
-      req.user.id,
-      req.user.role,
-      'Sent Back',
-      req.body.comment,
-      req.body.version
-    );
+    const { action, comment, version } = req.body;
+    let updated;
+    if (action === 'approve') {
+      updated = await lifecycleService.approveRequest(
+        req.params.id,
+        req.user.id,
+        req.user.role,
+        version
+      );
+    } else if (action === 'reject') {
+      updated = await lifecycleService.rejectOrSendBack(
+        req.params.id,
+        req.user.id,
+        req.user.role,
+        'Rejected',
+        comment,
+        version
+      );
+    } else {
+      updated = await lifecycleService.rejectOrSendBack(
+        req.params.id,
+        req.user.id,
+        req.user.role,
+        'Sent Back',
+        comment,
+        version
+      );
+    }
     return sendSuccess(res, updated);
   } catch (err) {
     return next(err);
@@ -161,10 +162,9 @@ module.exports = {
   getInbox,
   getLeaveBalance,
   getRequestById,
+  getRequestHistory,
   withdrawRequest,
-  approveRequest,
-  rejectRequest,
-  sendBackRequest,
+  performAction,
   resubmitRequest,
   cancelRequest,
 };
