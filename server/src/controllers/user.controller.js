@@ -27,6 +27,15 @@ async function listManagers(_req, res, next) {
   }
 }
 
+async function listDelegates(req, res, next) {
+  try {
+    const users = await userService.listDelegateCandidates(req.user.id);
+    return sendSuccess(res, users);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function updateUser(req, res, next) {
   try {
     const user = await userService.updateUser(req.params.id, req.body);
@@ -36,4 +45,4 @@ async function updateUser(req, res, next) {
   }
 }
 
-module.exports = { listUsers, listManagers, updateUser };
+module.exports = { listUsers, listManagers, listDelegates, updateUser };

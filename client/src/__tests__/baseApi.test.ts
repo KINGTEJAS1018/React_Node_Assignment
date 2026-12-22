@@ -4,6 +4,7 @@ import { healthApi } from '../features/health/healthApi';
 import { workflowsApi } from '../features/workflows/workflowsApi';
 import { requestsApi } from '../features/requests/requestsApi';
 import { usersApi } from '../features/users/usersApi';
+import { delegationsApi } from '../features/delegations/delegationsApi';
 import { setToken, getToken } from '../utils/tokenHelper';
 
 describe('baseApi centralized token & error handling', () => {
@@ -54,7 +55,7 @@ describe('baseApi centralized token & error handling', () => {
   it('transforms workflows, requests, and users API responses', async () => {
     global.fetch = jest.fn().mockImplementation(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.url;
-      if (url.includes('/requests/my')) {
+      if (url.includes('/requests/my') || url.includes('/requests/inbox') || url.includes('/delegations')) {
         return new Response(
           JSON.stringify({
             success: true,
@@ -90,5 +91,15 @@ describe('baseApi centralized token & error handling', () => {
     await store.dispatch(usersApi.endpoints.listManagerRequests.initiate({}));
     await store.dispatch(usersApi.endpoints.createManagerRequest.initiate({ requestedManagerId: 'm1', reason: 'Test' }));
     await store.dispatch(usersApi.endpoints.decideManagerRequest.initiate({ id: '1', decision: 'Approved' }));
+    await store.dispatch(requestsApi.endpoints.getInbox.initiate({}));
+    await store.dispatch(requestsApi.endpoints.approveRequest.initiate({ id: '1', version: 0 }));
+    await store.dispatch(requestsApi.endpoints.rejectRequest.initiate({ id: '1', comment: 'No', version: 0 }));
+    await store.dispatch(requestsApi.endpoints.sendBackRequest.initiate({ id: '1', comment: 'Fix', version: 0 }));
+    await store.dispatch(requestsApi.endpoints.resubmitRequest.initiate({ id: '1', payload: { type: 'Leave', reason: 'Fixed' }, version: 0 }));
+    await store.dispatch(requestsApi.endpoints.cancelRequest.initiate({ id: '1', version: 0 }));
+    await store.dispatch(delegationsApi.endpoints.listMyDelegations.initiate({}));
+    await store.dispatch(delegationsApi.endpoints.listDelegateCandidates.initiate());
+    await store.dispatch(delegationsApi.endpoints.createDelegation.initiate({ delegateId: 'u2', startDate: '2026-12-20', endDate: '2026-12-21' }));
+    await store.dispatch(delegationsApi.endpoints.revokeDelegation.initiate('d1'));
   });
 });

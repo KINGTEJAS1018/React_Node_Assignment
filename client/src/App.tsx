@@ -48,6 +48,9 @@ const InboxPage = lazy(() =>
 const RequestDetailPage = lazy(() =>
   import('./pages/RequestDetailPage').then((m) => ({ default: m.RequestDetailPage }))
 );
+const DelegationsPage = lazy(() =>
+  import('./pages/DelegationsPage').then((m) => ({ default: m.DelegationsPage }))
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
@@ -164,6 +167,16 @@ export const App: React.FC = () => {
               <ProtectedRoute>
                 <RoleRoute allowedRoles={['Manager', 'HR', 'Admin']}>
                   <InboxPage />
+                </RoleRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/delegations"
+            element={
+              <ProtectedRoute>
+                <RoleRoute allowedRoles={['Manager', 'HR']}>
+                  <DelegationsPage />
                 </RoleRoute>
               </ProtectedRoute>
             }

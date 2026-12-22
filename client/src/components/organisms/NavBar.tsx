@@ -18,12 +18,14 @@ const ROLE_LINKS: Record<UserRole, Array<{ to: string; label: string }>> = {
     { to: '/', label: 'Dashboard' },
     { to: '/inbox', label: 'Inbox' },
     { to: '/requests', label: 'My Requests' },
+    { to: '/delegations', label: 'Delegations' },
     { to: '/manager', label: 'Manager' },
   ],
   HR: [
     { to: '/', label: 'Dashboard' },
     { to: '/inbox', label: 'Inbox' },
     { to: '/requests', label: 'My Requests' },
+    { to: '/delegations', label: 'Delegations' },
     { to: '/hr', label: 'HR' },
   ],
   Admin: [

@@ -19,6 +19,7 @@ const router = express.Router();
  *         description: List of managers
  */
 router.get('/managers', authenticate, userController.listManagers);
+router.get('/delegates', authenticate, authorize('Manager', 'HR'), userController.listDelegates);
 
 /**
  * @swagger

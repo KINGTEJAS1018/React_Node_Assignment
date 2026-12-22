@@ -63,6 +63,16 @@ async function listManagers() {
   }));
 }
 
+async function listDelegateCandidates(excludeUserId) {
+  const users = await User.find({ _id: { $ne: excludeUserId }, isActive: true }).sort({ name: 1 });
+  return users.map((u) => ({
+    id: String(u._id),
+    name: u.name,
+    email: u.email,
+    role: u.role,
+  }));
+}
+
 async function validateReportingLine(userId, proposedManagerId) {
   if (!proposedManagerId) return;
 
@@ -117,6 +127,7 @@ async function updateUser(targetId, { role, managerId, leaveBalance }) {
 module.exports = {
   listUsers,
   listManagers,
+  listDelegateCandidates,
   updateUser,
   validateReportingLine,
   mapAdminUser,
