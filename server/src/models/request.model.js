@@ -31,6 +31,8 @@ const requestStepSchema = new mongoose.Schema(
     actedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     actedAt: { type: Date, default: null },
     comment: { type: String, default: null },
+    escalated: { type: Boolean, default: false },
+    onBehalfOf: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { _id: false }
 );
@@ -38,6 +40,7 @@ const requestStepSchema = new mongoose.Schema(
 const requestSchema = new mongoose.Schema(
   {
     requestNumber: { type: Number, required: true, unique: true },
+    version: { type: Number, default: 0 },
     ownerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

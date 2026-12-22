@@ -108,6 +108,7 @@ npm run dev
 - `AuditEntry`: immutable record of actions (`entityType`, `entityId`, `action`, `actorId`, `comment`, `createdAt`)
 - `Notification`: `userId`, `title`, `message`, `isRead`, `entityType`, `entityId`
 - `ManagerChangeRequest`: `employeeId`, `requestedManagerId`, `reason`, `status`, `reviewedBy`, `reviewComment`
+- `Delegation`: `delegatorId`, `delegateId`, `startDate`, `endDate`, `isActive`
 
 ## API Documentation (Milestone 1)
 
@@ -127,12 +128,22 @@ All responses follow a consistent envelope:
 | `GET` | `/api/workflows` | Bearer JWT (`Admin`) | Lists workflows for all request types |
 | `PUT` | `/api/workflows/:requestType` | Bearer JWT (`Admin`) | Creates or updates approval workflow steps |
 | `GET` | `/api/requests/my` | Bearer JWT | Paginated, sortable, filterable list of user's requests |
+| `GET` | `/api/requests/inbox` | Bearer JWT (`Manager`/`HR`/`Admin`) | Paginated pending requests awaiting approver (including delegated) |
 | `GET` | `/api/requests/balance` | Bearer JWT | Returns user's total, pending, and available leave balance |
 | `POST` | `/api/requests` | Bearer JWT | Raises a Leave, Work From Home, or Expense Claim request |
-| `GET` | `/api/requests/:id` | Bearer JWT | Returns request details and audit trail |
+| `GET` | `/api/requests/:id` | Bearer JWT | Returns request details, audit trail, and role-aware permissions |
 | `POST` | `/api/requests/:id/withdraw` | Bearer JWT | Withdraws a Pending or Sent Back request |
+| `POST` | `/api/requests/:id/approve` | Bearer JWT | Approves current step (optimistic `version` lock + atomic leave deduction) |
+| `POST` | `/api/requests/:id/reject` | Bearer JWT | Rejects request with mandatory comment |
+| `POST` | `/api/requests/:id/send-back` | Bearer JWT | Sends request back to owner with mandatory comment |
+| `POST` | `/api/requests/:id/resubmit` | Bearer JWT | Edits and resubmits a Sent Back request from step 1 |
+| `POST` | `/api/requests/:id/cancel` | Bearer JWT | Cancels approved leave before start date and restores balance |
+| `GET` | `/api/delegations` | Bearer JWT (`Manager`/`HR`/`Admin`) | Lists delegations involving current user |
+| `POST` | `/api/delegations` | Bearer JWT (`Manager`/`HR`) | Creates delegation (blocks self/circular delegation) |
+| `POST` | `/api/delegations/:id/revoke` | Bearer JWT (`Manager`/`HR`) | Revokes an active delegation |
 | `GET` | `/api/users` | Bearer JWT (`Admin`) | Paginated list of users |
 | `GET` | `/api/users/managers` | Bearer JWT | Lists active users with Manager role |
+| `GET` | `/api/users/delegates` | Bearer JWT (`Manager`/`HR`) | Lists active candidate users for delegation |
 | `PATCH` | `/api/users/:id` | Bearer JWT (`Admin`) | Updates role, reporting manager (loop-checked), or leave balance |
 | `POST` | `/api/manager-requests` | Bearer JWT | Raises a reporting-manager change request |
 | `GET` | `/api/manager-requests` | Bearer JWT (`Admin`) | Lists manager-change requests |
@@ -147,9 +158,9 @@ cd client && npm run test:coverage
 ```
 
 ### Server (`Jest + Supertest`)
-- **Suites**: 6 passed, 6 total (`34` tests)
-- **Coverage**: Statements `93.57%` | Branches `75.07%` | Functions `97.43%` | Lines `93.93%`
+- **Suites**: 8 passed, 8 total (`44` tests)
+- **Coverage**: Statements `92.24%` | Branches `76.11%` | Functions `97.34%` | Lines `93.49%`
 
 ### Client (`Jest + React Testing Library`)
-- **Suites**: 12 passed, 12 total (`27` tests)
+- **Suites**: 15 passed, 15 total (`32` tests)
 - **Coverage**: Passed all `>= 75%` global coverage thresholds (`npm run test:coverage` exited 0)
