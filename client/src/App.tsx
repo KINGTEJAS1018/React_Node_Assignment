@@ -1,0 +1,139 @@
+import React, { Suspense, lazy, useEffect } from 'react';
+import { Route, Routes, useNavigate } from 'react-router-dom';
+import { useAppDispatch } from './app/hooks';
+import { useAuth } from './hooks/useAuth';
+import { getToken } from './utils/tokenHelper';
+import {
+  clearCredentials,
+  setCredentials,
+  setRestoring,
+} from './features/auth/authSlice';
+import { useLazyGetMeQuery, useLogoutMutation } from './features/auth/authApi';
+import { AppShell } from './components/organisms/AppShell';
+import { ProtectedRoute } from './components/organisms/ProtectedRoute';
+import { RoleRoute } from './components/organisms/RoleRoute';
+import { Spinner } from './components/atoms/Spinner';
+
+const HealthPage = lazy(() =>
+  import('./pages/HealthPage').then((m) => ({ default: m.HealthPage }))
+);
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const RegisterPage = lazy(() =>
+  import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage }))
+);
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const RoleWorkspacePage = lazy(() =>
+  import('./pages/RoleWorkspacePage').then((m) => ({ default: m.RoleWorkspacePage }))
+);
+const UnauthorizedPage = lazy(() =>
+  import('./pages/UnauthorizedPage').then((m) => ({ default: m.UnauthorizedPage }))
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
+
+export const App: React.FC = () => {
+  const { user } = useAuth();
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+
+  const [triggerGetMe] = useLazyGetMeQuery();
+  const [logoutMutation] = useLogoutMutation();
+
+  useEffect(() => {
+    const token = getToken();
+    if (!token) return;
+
+    dispatch(setRestoring(true));
+    const req = triggerGetMe();
+    req
+      .unwrap()
+      .then((me) => {
+        dispatch(setCredentials({ user: me }));
+      })
+      .catch(() => {
+        dispatch(clearCredentials());
+      });
+
+    return () => {
+      req.abort();
+    };
+  }, [dispatch, triggerGetMe]);
+
+  async function handleLogout() {
+    try {
+      await logoutMutation().unwrap();
+    } catch {
+      // Clear local session regardless
+    }
+    dispatch(clearCredentials());
+    navigate('/login');
+  }
+
+  return (
+    <AppShell user={user} onLogout={handleLogout}>
+      <Suspense fallback={<Spinner />}>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager"
+            element={
+              <ProtectedRoute>
+                <RoleRoute allowedRoles={['Manager']}>
+                  <RoleWorkspacePage
+                    title="Manager Workspace"
+                    description="Review team requests and approvals."
+                  />
+                </RoleRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/hr"
+            element={
+              <ProtectedRoute>
+                <RoleRoute allowedRoles={['HR']}>
+                  <RoleWorkspacePage
+                    title="HR Workspace"
+                    description="Oversee employee requests, leave balances, and audit logs."
+                  />
+                </RoleRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <RoleRoute allowedRoles={['Admin']}>
+                  <RoleWorkspacePage
+                    title="Admin Workspace"
+                    description="Configure approval workflows, roles, and system settings."
+                  />
+                </RoleRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/health" element={<HealthPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/unauthorized" element={<UnauthorizedPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
+    </AppShell>
+  );
+};
+
+export default App;
