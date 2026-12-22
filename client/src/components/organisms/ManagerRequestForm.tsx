@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ManagerOption } from '../../types/user.types';
+import { VALIDATION_MESSAGES, validateReason } from '../../utils/validation';
 import { FormField } from '../molecules/FormField';
 import { Button } from '../atoms/Button';
 
@@ -18,7 +19,10 @@ export const ManagerRequestForm: React.FC<ManagerRequestFormProps> = ({
 }) => {
   const [requestedManagerId, setRequestedManagerId] = useState('');
   const [reason, setReason] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{
+    requestedManagerId?: string;
+    reason?: string;
+  }>({});
 
   if (hasPendingRequest) {
     return (
@@ -31,30 +35,28 @@ export const ManagerRequestForm: React.FC<ManagerRequestFormProps> = ({
     );
   }
 
+  const isFormValid = Boolean(requestedManagerId) && !validateReason(reason);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!requestedManagerId) {
-      setError('Please select a manager');
-      return;
-    }
-    if (reason.trim().length < 3) {
-      setError('Reason must be at least 3 characters');
-      return;
-    }
-    setError(null);
+    const next = {
+      requestedManagerId: requestedManagerId
+        ? undefined
+        : VALIDATION_MESSAGES.MANAGER_REQUIRED,
+      reason: validateReason(reason),
+    };
+    setErrors(next);
+    if (next.requestedManagerId || next.reason) return;
+
     await onSubmit({ requestedManagerId, reason: reason.trim() });
     setRequestedManagerId('');
     setReason('');
+    setErrors({});
   }
 
   return (
     <form onSubmit={handleSubmit} className="card" noValidate>
       <h3>Request Reporting Manager Change</h3>
-      {error && (
-        <div className="form-error" role="alert">
-          {error}
-        </div>
-      )}
       <div className="form-field">
         <label className="form-label" htmlFor="mgr-select">
           Select Manager
@@ -63,7 +65,20 @@ export const ManagerRequestForm: React.FC<ManagerRequestFormProps> = ({
           id="mgr-select"
           className="form-input"
           value={requestedManagerId}
-          onChange={(e) => setRequestedManagerId(e.target.value)}
+          onChange={(e) => {
+            setRequestedManagerId(e.target.value);
+            if (e.target.value) {
+              setErrors((prev) => ({ ...prev, requestedManagerId: undefined }));
+            }
+          }}
+          onBlur={() =>
+            setErrors((prev) => ({
+              ...prev,
+              requestedManagerId: requestedManagerId
+                ? undefined
+                : VALIDATION_MESSAGES.MANAGER_REQUIRED,
+            }))
+          }
         >
           <option value="">Choose a manager...</option>
           {managers.map((m) => (
@@ -72,6 +87,11 @@ export const ManagerRequestForm: React.FC<ManagerRequestFormProps> = ({
             </option>
           ))}
         </select>
+        {errors.requestedManagerId && (
+          <div className="form-error" role="alert">
+            {errors.requestedManagerId}
+          </div>
+        )}
       </div>
       <FormField
         id="mgr-reason"
@@ -79,9 +99,13 @@ export const ManagerRequestForm: React.FC<ManagerRequestFormProps> = ({
         type="text"
         value={reason}
         onChange={(e) => setReason(e.target.value)}
+        onBlur={() =>
+          setErrors((prev) => ({ ...prev, reason: validateReason(reason) }))
+        }
+        error={errors.reason}
         placeholder="Reason for reporting manager assignment/change"
       />
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" disabled={isSubmitting || !isFormValid}>
         {isSubmitting ? 'Submitting...' : 'Submit Manager Request'}
       </Button>
     </form>

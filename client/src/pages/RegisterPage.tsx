@@ -7,7 +7,12 @@ import {
 } from '../features/auth/authApi';
 import { setCredentials } from '../features/auth/authSlice';
 import { ApiErrorResponse } from '../types/api.types';
-import { validateEmail, validateName, validatePassword } from '../utils/validation';
+import {
+  validateConfirmPassword,
+  validateEmail,
+  validateName,
+  validatePassword,
+} from '../utils/validation';
 import { FormField } from '../components/molecules/FormField';
 import { PasswordField } from '../components/molecules/PasswordField';
 import { Button } from '../components/atoms/Button';
@@ -16,11 +21,13 @@ export const RegisterPage: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [emailAvailable, setEmailAvailable] = useState(true);
   const [errors, setErrors] = useState<{
     name?: string;
     email?: string;
     password?: string;
+    confirmPassword?: string;
   }>({});
 
   const [register, { isLoading }] = useRegisterMutation();
@@ -33,6 +40,7 @@ export const RegisterPage: React.FC = () => {
     !validateName(name) &&
     !validateEmail(email) &&
     !validatePassword(password, 6) &&
+    !validateConfirmPassword(password, confirmPassword) &&
     emailAvailable &&
     !isCheckingEmail;
 
@@ -59,9 +67,15 @@ export const RegisterPage: React.FC = () => {
       name: validateName(name),
       email: validateEmail(email),
       password: validatePassword(password, 6),
+      confirmPassword: validateConfirmPassword(password, confirmPassword),
     };
     setErrors(nextErrors);
-    return !nextErrors.name && !nextErrors.email && !nextErrors.password;
+    return (
+      !nextErrors.name &&
+      !nextErrors.email &&
+      !nextErrors.password &&
+      !nextErrors.confirmPassword
+    );
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -79,7 +93,12 @@ export const RegisterPage: React.FC = () => {
     } catch (err) {
       const details = (err as { data?: ApiErrorResponse })?.data?.error?.details;
       if (details) {
-        const fieldErrors: { name?: string; email?: string; password?: string } = {};
+        const fieldErrors: {
+          name?: string;
+          email?: string;
+          password?: string;
+          confirmPassword?: string;
+        } = {};
         details.forEach((d) => {
           if (d.field === 'name') fieldErrors.name = d.message;
           if (d.field === 'email') fieldErrors.email = d.message;
@@ -128,10 +147,30 @@ export const RegisterPage: React.FC = () => {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onBlur={() =>
-            setErrors((prev) => ({ ...prev, password: validatePassword(password, 6) }))
+            setErrors((prev) => ({
+              ...prev,
+              password: validatePassword(password, 6),
+              confirmPassword: confirmPassword
+                ? validateConfirmPassword(password, confirmPassword)
+                : prev.confirmPassword,
+            }))
           }
           error={errors.password}
           placeholder="At least 6 characters"
+        />
+        <PasswordField
+          id="register-confirm-password"
+          label="Confirm Password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          onBlur={() =>
+            setErrors((prev) => ({
+              ...prev,
+              confirmPassword: validateConfirmPassword(password, confirmPassword),
+            }))
+          }
+          error={errors.confirmPassword}
+          placeholder="Re-enter password"
         />
         <Button type="submit" disabled={isLoading || !isFormValid}>
           {isLoading ? 'Creating account...' : 'Create Account'}

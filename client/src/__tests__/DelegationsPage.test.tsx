@@ -70,17 +70,19 @@ describe('DelegationsPage, DelegationForm & DelegationList', () => {
       </Provider>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delegate Authority' }));
+    expect(screen.getByRole('button', { name: 'Delegate Authority' })).toBeDisabled();
+    fireEvent.blur(screen.getByLabelText('Delegate To'));
     expect(screen.getByText('Please select a delegate user')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Delegate To'), { target: { value: 'm2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Delegate Authority' }));
-    expect(screen.getByText('Start and end dates are required')).toBeInTheDocument();
+    fireEvent.blur(screen.getByLabelText('Start Date'));
+    expect(screen.getByText('Start date is required')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2026-12-25' } });
     fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2026-12-20' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Delegate Authority' }));
+    fireEvent.blur(screen.getByLabelText('End Date'));
     expect(screen.getByText('End date cannot be before start date')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delegate Authority' })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2026-12-20' } });
     fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2026-12-25' } });

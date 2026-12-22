@@ -3,12 +3,24 @@ import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { store } from '../app/store';
 import App from '../App';
-import { setToken, getToken } from '../utils/tokenHelper';
+import { setToken, getToken, clearToken } from '../utils/tokenHelper';
 
-describe('App integration & session restoration', () => {
+describe('App integration & session handling', () => {
   beforeEach(() => {
-    sessionStorage.clear();
+    clearToken();
     jest.restoreAllMocks();
+  });
+
+  it('redirects to Login page on fresh load / page refresh when no in-memory token exists', async () => {
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/']}>
+          <App />
+        </MemoryRouter>
+      </Provider>
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument();
   });
 
   it('restores session on load when token exists and logs out', async () => {
@@ -35,7 +47,7 @@ describe('App integration & session restoration', () => {
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
-      if (url.endsWith('/dashboard')) {
+      if (url.endsWith('/dashboard/summary')) {
         return new Response(
           JSON.stringify({
             success: true,
