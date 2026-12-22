@@ -12,12 +12,13 @@ import { showToast } from '../features/ui/uiSlice';
 import { DelegationForm } from '../components/organisms/DelegationForm';
 import { DelegationList } from '../components/organisms/DelegationList';
 import { Pagination } from '../components/molecules/Pagination';
-import { Spinner } from '../components/atoms/Spinner';
+import { SkeletonLoader } from '../components/atoms/SkeletonLoader';
+import { ErrorState } from '../components/molecules/ErrorState';
 
 export const DelegationsPage: React.FC = () => {
   const { user } = useAuth();
   const { page, limit, setPage } = usePagination(1, 10);
-  const { data: delegationsData, isLoading } = useListMyDelegationsQuery({ page, limit });
+  const { data: delegationsData, isLoading, isError, refetch } = useListMyDelegationsQuery({ page, limit });
   const { data: candidates } = useListDelegateCandidatesQuery();
   const [createDelegation, { isLoading: isCreating }] = useCreateDelegationMutation();
   const [revokeDelegation] = useRevokeDelegationMutation();
@@ -45,7 +46,8 @@ export const DelegationsPage: React.FC = () => {
     }
   }
 
-  if (isLoading) return <Spinner label="Loading delegations..." />;
+  if (isLoading) return <SkeletonLoader rows={4} />;
+  if (isError) return <ErrorState message="Failed to load delegations." onRetry={refetch} />;
 
   return (
     <section className="stack">

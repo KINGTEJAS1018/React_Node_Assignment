@@ -16,13 +16,14 @@ import { AuditTimeline } from '../components/molecules/AuditTimeline';
 import { ConflictNotice } from '../components/molecules/ConflictNotice';
 import { RoleAwareActionBar } from '../components/organisms/RoleAwareActionBar';
 import { CommentModal } from '../components/organisms/CommentModal';
-import { Spinner } from '../components/atoms/Spinner';
+import { SkeletonLoader } from '../components/atoms/SkeletonLoader';
+import { ErrorState } from '../components/molecules/ErrorState';
 import { Button } from '../components/atoms/Button';
 import { FormField } from '../components/molecules/FormField';
 
 export const RequestDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { data, isLoading, refetch } = useGetRequestByIdQuery(id!, { skip: !id });
+  const { data, isLoading, isError, refetch } = useGetRequestByIdQuery(id!, { skip: !id });
   const [approveRequest, { isLoading: isApproving }] = useApproveRequestMutation();
   const [rejectRequest, { isLoading: isRejecting }] = useRejectRequestMutation();
   const [sendBackRequest, { isLoading: isSendingBack }] = useSendBackRequestMutation();
@@ -41,7 +42,8 @@ export const RequestDetailPage: React.FC = () => {
 
   const dispatch = useAppDispatch();
 
-  if (isLoading) return <Spinner label="Loading request details..." />;
+  if (isLoading) return <SkeletonLoader rows={5} />;
+  if (isError) return <ErrorState message="Failed to load request details." onRetry={refetch} />;
   if (!data) return <div className="card">Request not found.</div>;
 
   const { request, auditTrail, permissions } = data;

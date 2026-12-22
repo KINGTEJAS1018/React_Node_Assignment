@@ -7,14 +7,16 @@ import { QuickActionCard } from '../components/molecules/QuickActionCard';
 import { LeaveBalanceCard } from '../components/molecules/LeaveBalanceCard';
 import { RecentRequestsList } from '../components/organisms/RecentRequestsList';
 import { Button } from '../components/atoms/Button';
-import { Spinner } from '../components/atoms/Spinner';
+import { SkeletonLoader } from '../components/atoms/SkeletonLoader';
+import { ErrorState } from '../components/molecules/ErrorState';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
-  const { data, isLoading } = useGetDashboardQuery();
+  const { data, isLoading, isError, refetch } = useGetDashboardQuery();
 
   if (!user) return null;
-  if (isLoading) return <Spinner label="Loading dashboard..." />;
+  if (isLoading) return <SkeletonLoader rows={4} />;
+  if (isError) return <ErrorState message="Failed to load dashboard." onRetry={refetch} />;
 
   const firstName = user.name.split(' ')[0];
   const counts = data?.countsByStatus || {};
