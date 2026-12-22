@@ -2,12 +2,14 @@ const { Request } = require('../models/request.model');
 const { User } = require('../models/user.model');
 const { AuditEntry } = require('../models/auditEntry.model');
 const workflowService = require('./workflow.service');
+const delegationService = require('./delegation.service');
 const ApiError = require('../utils/ApiError');
 
 function mapRequest(doc) {
   return {
     id: String(doc._id),
     requestNumber: doc.requestNumber,
+    version: doc.version ?? 0,
     ownerId: doc.ownerId?._id ? String(doc.ownerId._id) : String(doc.ownerId),
     ownerName: doc.ownerId?.name || null,
     type: doc.type,
@@ -32,6 +34,7 @@ function mapRequest(doc) {
       status: s.status,
       actedAt: s.actedAt,
       comment: s.comment,
+      escalated: Boolean(s.escalated),
     })),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
@@ -237,7 +240,23 @@ async function getRequestById(requestId, userId, userRole) {
     entityId: reqDoc._id,
   })
     .populate('actorId', 'name role')
+    .populate('onBehalfOfId', 'name')
     .sort({ createdAt: 1 });
+
+  const currentStep = reqDoc.steps[reqDoc.currentStepIndex];
+  let isCurrentApprover = false;
+  if (reqDoc.status === 'Pending' && currentStep) {
+    if (currentStep.approverId && String(currentStep.approverId._id || currentStep.approverId) === String(userId)) {
+      isCurrentApprover = true;
+    } else if (!currentStep.approverId && currentStep.approverType === 'Role' && currentStep.approverRole === userRole) {
+      isCurrentApprover = true;
+    } else if (currentStep.approverId) {
+      isCurrentApprover = await delegationService.isActiveDelegateFor(
+        userId,
+        currentStep.approverId._id || currentStep.approverId
+      );
+    }
+  }
 
   return {
     request: mapRequest(reqDoc),
@@ -246,10 +265,61 @@ async function getRequestById(requestId, userId, userRole) {
       action: a.action,
       actorName: a.actorId?.name || 'System',
       actorRole: a.actorId?.role || null,
+      onBehalfOfName: a.onBehalfOfId?.name || null,
       comment: a.comment,
       createdAt: a.createdAt,
     })),
+    permissions: {
+      canApprove: isCurrentApprover && reqDoc.status === 'Pending',
+      canReject: isCurrentApprover && reqDoc.status === 'Pending',
+      canSendBack: isCurrentApprover && reqDoc.status === 'Pending',
+      canWithdraw: isOwner && ['Pending', 'Sent Back'].includes(reqDoc.status),
+      canResubmit: isOwner && reqDoc.status === 'Sent Back',
+      canCancel:
+        isOwner &&
+        reqDoc.type === 'Leave' &&
+        reqDoc.status === 'Approved' &&
+        new Date() < new Date(reqDoc.startDate),
+    },
   };
+}
+
+async function getInboxRequests(
+  userId,
+  userRole,
+  { page = 1, limit = 10, type, search, sortOrder = 'asc' }
+) {
+  const delegatorIds = await delegationService.getActiveDelegatorIds(userId);
+  const approverIds = [String(userId), ...delegatorIds];
+
+  const filter = { status: 'Pending' };
+  if (type) filter.type = type;
+  if (search) {
+    filter.$or = [
+      { reason: { $regex: search, $options: 'i' } },
+      { category: { $regex: search, $options: 'i' } },
+    ];
+  }
+
+  const allPending = await Request.find(filter)
+    .populate('ownerId', 'name')
+    .populate('steps.approverId', 'name')
+    .sort({ createdAt: sortOrder === 'desc' ? -1 : 1 });
+
+  const matched = allPending.filter((reqDoc) => {
+    const step = reqDoc.steps[reqDoc.currentStepIndex];
+    if (!step) return false;
+    if (step.approverId) {
+      return approverIds.includes(String(step.approverId._id || step.approverId));
+    }
+    return step.approverType === 'Role' && step.approverRole === userRole;
+  });
+
+  const total = matched.length;
+  const skip = (page - 1) * limit;
+  const items = matched.slice(skip, skip + limit).map(mapRequest);
+
+  return { items, pagination: { page, limit, total } };
 }
 
 async function withdrawRequest(requestId, userId) {
@@ -290,8 +360,10 @@ async function withdrawRequest(requestId, userId) {
 module.exports = {
   createRequest,
   getMyRequests,
+  getInboxRequests,
   getRequestById,
   withdrawRequest,
   getLeaveBalanceSummary,
   computeDays,
+  mapRequest,
 };

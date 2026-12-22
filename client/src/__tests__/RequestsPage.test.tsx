@@ -1,5 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
 import authReducer, { setCredentials } from '../features/auth/authSlice';
 import uiReducer from '../features/ui/uiSlice';
@@ -80,7 +81,9 @@ describe('RequestsPage', () => {
 
     render(
       <Provider store={store}>
-        <RequestsPage />
+        <MemoryRouter>
+          <RequestsPage />
+        </MemoryRouter>
       </Provider>
     );
 
@@ -130,7 +133,9 @@ describe('RequestsPage', () => {
 
     render(
       <Provider store={store}>
-        <RequestsPage />
+        <MemoryRouter>
+          <RequestsPage />
+        </MemoryRouter>
       </Provider>
     );
 

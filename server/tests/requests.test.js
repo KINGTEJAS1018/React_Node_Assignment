@@ -231,9 +231,11 @@ describe('Requests API', () => {
     });
     AuditEntry.find.mockReturnValueOnce({
       populate: jest.fn().mockReturnValue({
-        sort: jest.fn().mockResolvedValue([
-          { _id: 'a1', action: 'Raised', actorId: { name: 'Alex', role: 'Employee' }, comment: 'Vacation', createdAt: new Date() },
-        ]),
+        populate: jest.fn().mockReturnValue({
+          sort: jest.fn().mockResolvedValue([
+            { _id: 'a1', action: 'Raised', actorId: { name: 'Alex', role: 'Employee' }, comment: 'Vacation', createdAt: new Date() },
+          ]),
+        }),
       }),
     });
 
@@ -343,5 +345,32 @@ describe('Requests API', () => {
       });
     expect(leaveRes.status).toBe(201);
     expect(leaveRes.body.data.requestNumber).toBe(2001);
+
+    const mgrToken = jwt.sign({ sub: mgrId, role: 'Manager' }, env.jwtSecret);
+    Request.findById.mockReturnValueOnce({
+      populate: jest.fn().mockReturnValue({
+        populate: jest.fn().mockResolvedValue({
+          _id: 'r9',
+          requestNumber: 2049,
+          ownerId: { _id: empId, name: 'Alex' },
+          type: 'Leave',
+          status: 'Pending',
+          currentStepIndex: 0,
+          steps: [{ order: 1, approverType: 'ReportingManager', approverId: { _id: mgrId, name: 'Priya' }, status: 'Pending' }],
+        }),
+      }),
+    });
+    AuditEntry.find.mockReturnValueOnce({
+      populate: jest.fn().mockReturnValue({
+        populate: jest.fn().mockReturnValue({
+          sort: jest.fn().mockResolvedValue([]),
+        }),
+      }),
+    });
+    const detailRes = await request(app)
+      .get('/api/requests/r9')
+      .set('Authorization', `Bearer ${mgrToken}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.data.permissions.canApprove).toBe(true);
   });
 });

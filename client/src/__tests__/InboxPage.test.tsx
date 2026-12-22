@@ -1,0 +1,49 @@
+import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { InboxPage } from '../pages/InboxPage';
+import { useGetInboxQuery } from '../features/requests/requestsApi';
+
+jest.mock('../features/requests/requestsApi', () => ({
+  useGetInboxQuery: jest.fn(),
+}));
+
+describe('InboxPage', () => {
+  it('renders pending inbox items and filters by type', () => {
+    (useGetInboxQuery as jest.Mock).mockReturnValue({
+      isLoading: false,
+      data: {
+        items: [
+          {
+            id: 'r1',
+            requestNumber: 2041,
+            ownerName: 'Alex Smith',
+            type: 'Leave',
+            status: 'Pending',
+            days: 3,
+            reason: 'Family trip',
+            currentStepIndex: 0,
+            steps: [{ order: 1 }],
+          },
+        ],
+        pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <InboxPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('#2041')).toBeInTheDocument();
+    expect(screen.getByText('Alex Smith')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Filter inbox by type'), {
+      target: { value: 'Leave' },
+    });
+    expect(useGetInboxQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'Leave' })
+    );
+  });
+});
