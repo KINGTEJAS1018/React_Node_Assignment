@@ -7,6 +7,8 @@ const healthRoutes = require('./routes/health.routes');
 const authRoutes = require('./routes/auth.routes');
 const workflowRoutes = require('./routes/workflow.routes');
 const requestRoutes = require('./routes/request.routes');
+const userRoutes = require('./routes/user.routes');
+const managerRequestRoutes = require('./routes/managerRequest.routes');
 const { notFoundHandler, errorHandler } = require('./middleware/error.middleware');
 
 const app = express();
@@ -19,6 +21,8 @@ app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/workflows', workflowRoutes);
 app.use('/api/requests', requestRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/manager-requests', managerRequestRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

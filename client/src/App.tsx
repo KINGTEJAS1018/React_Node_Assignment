@@ -35,6 +35,9 @@ const UnauthorizedPage = lazy(() =>
 const WorkflowsPage = lazy(() =>
   import('./pages/WorkflowsPage').then((m) => ({ default: m.WorkflowsPage }))
 );
+const UsersPage = lazy(() =>
+  import('./pages/UsersPage').then((m) => ({ default: m.UsersPage }))
+);
 const RequestsPage = lazy(() =>
   import('./pages/RequestsPage').then((m) => ({ default: m.RequestsPage }))
 );
@@ -145,6 +148,16 @@ export const App: React.FC = () => {
               <ProtectedRoute>
                 <RoleRoute allowedRoles={['Admin']}>
                   <WorkflowsPage />
+                </RoleRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/users"
+            element={
+              <ProtectedRoute>
+                <RoleRoute allowedRoles={['Admin']}>
+                  <UsersPage />
                 </RoleRoute>
               </ProtectedRoute>
             }

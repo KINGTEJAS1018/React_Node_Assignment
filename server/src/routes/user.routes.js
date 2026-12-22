@@ -1,0 +1,66 @@
+const express = require('express');
+const userController = require('../controllers/user.controller');
+const { authenticate, authorize } = require('../middleware/auth.middleware');
+const { validate } = require('../middleware/validate.middleware');
+const { updateUserSchema } = require('../utils/validation');
+
+const router = express.Router();
+
+/**
+ * @swagger
+ * /users/managers:
+ *   get:
+ *     summary: List active users with Manager role
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of managers
+ */
+router.get('/managers', authenticate, userController.listManagers);
+
+/**
+ * @swagger
+ * /users:
+ *   get:
+ *     summary: List all users (Admin only, paginated)
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Paginated users
+ *       403:
+ *         description: Forbidden
+ */
+router.get('/', authenticate, authorize('Admin'), userController.listUsers);
+
+/**
+ * @swagger
+ * /users/{id}:
+ *   patch:
+ *     summary: Update user role, reporting manager, or leave balance (Admin only)
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Updated user
+ *       403:
+ *         description: Forbidden
+ */
+router.patch(
+  '/:id',
+  authenticate,
+  authorize('Admin'),
+  validate(updateUserSchema),
+  userController.updateUser
+);
+
+module.exports = router;

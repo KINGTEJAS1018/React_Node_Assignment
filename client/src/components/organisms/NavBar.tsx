@@ -28,6 +28,7 @@ const ROLE_LINKS: Record<UserRole, Array<{ to: string; label: string }>> = {
     { to: '/', label: 'Dashboard' },
     { to: '/requests', label: 'My Requests' },
     { to: '/workflows', label: 'Workflows' },
+    { to: '/users', label: 'Users' },
     { to: '/admin', label: 'Admin' },
   ],
 };
