@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { User, UserRole } from '../../types/auth.types';
 import { Badge } from '../atoms/Badge';
@@ -51,39 +51,64 @@ function getInitials(name: string): string {
 }
 
 export const NavBar: React.FC<NavBarProps> = ({ user, onLogout }) => {
+  const [menuOpen, setMenuOpen] = useState(false);
   const roleLinks = user ? ROLE_LINKS[user.role] : [];
 
   return (
     <header className="navbar">
-      <div className="navbar-left">
-        <NavLink to="/" className="navbar-brand">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect width="24" height="24" rx="6" fill="#7080F3" />
-            <path
-              d="M7 12.5L10.5 16L17.5 8.5"
-              stroke="#FFFFFF"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span>ApproveIt</span>
-        </NavLink>
-        <span className="navbar-version">Workflow Engine v1.0</span>
+      <div className="navbar-top-row">
+        <div className="navbar-left">
+          <NavLink to="/" className="navbar-brand">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect width="24" height="24" rx="6" fill="#7080F3" />
+              <path
+                d="M7 12.5L10.5 16L17.5 8.5"
+                stroke="#FFFFFF"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span>ApproveIt</span>
+          </NavLink>
+          <span className="navbar-version">Workflow Engine v1.0</span>
+        </div>
+
+        <button
+          type="button"
+          className="hamburger-btn"
+          aria-label="Toggle navigation"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((prev) => !prev)}
+        >
+          ☰
+        </button>
       </div>
 
-      <nav className="navbar-links" aria-label="Main navigation">
+      <nav
+        className={`navbar-links ${menuOpen ? 'navbar-links-open' : ''}`.trim()}
+        aria-label="Main navigation"
+      >
         {roleLinks.map((link) => (
-          <NavLink key={link.to} to={link.to} className="navbar-link">
+          <NavLink
+            key={link.to}
+            to={link.to}
+            className="navbar-link"
+            onClick={() => setMenuOpen(false)}
+          >
             {link.label}
           </NavLink>
         ))}
-        <NavLink to="/health" className="navbar-link">
+        <NavLink
+          to="/health"
+          className="navbar-link"
+          onClick={() => setMenuOpen(false)}
+        >
           Health
         </NavLink>
       </nav>
 
-      <div className="navbar-right">
+      <div className={`navbar-right ${menuOpen ? 'navbar-links-open' : ''}`.trim()}>
         {user ? (
           <>
             <NotificationBell />
@@ -98,10 +123,10 @@ export const NavBar: React.FC<NavBarProps> = ({ user, onLogout }) => {
           </>
         ) : (
           <div className="navbar-links">
-            <NavLink to="/login" className="navbar-link">
+            <NavLink to="/login" className="navbar-link" onClick={() => setMenuOpen(false)}>
               Login
             </NavLink>
-            <NavLink to="/register" className="navbar-link">
+            <NavLink to="/register" className="navbar-link" onClick={() => setMenuOpen(false)}>
               Register
             </NavLink>
           </div>

@@ -57,6 +57,12 @@ describe('AppShell, Toast, ProtectedRoute & RoleRoute', () => {
     expect(screen.queryByRole('link', { name: 'Manager' })).not.toBeInTheDocument();
     expect(screen.getByText('Unauthorized (401)')).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle navigation' }));
+    expect(screen.getByRole('button', { name: 'Toggle navigation' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+
     act(() => {
       jest.advanceTimersByTime(5000);
     });
