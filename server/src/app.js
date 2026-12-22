@@ -10,6 +10,9 @@ const requestRoutes = require('./routes/request.routes');
 const userRoutes = require('./routes/user.routes');
 const managerRequestRoutes = require('./routes/managerRequest.routes');
 const delegationRoutes = require('./routes/delegation.routes');
+const dashboardRoutes = require('./routes/dashboard.routes');
+const auditRoutes = require('./routes/audit.routes');
+const notificationRoutes = require('./routes/notification.routes');
 const { notFoundHandler, errorHandler } = require('./middleware/error.middleware');
 
 const app = express();
@@ -25,6 +28,9 @@ app.use('/api/requests', requestRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/manager-requests', managerRequestRoutes);
 app.use('/api/delegations', delegationRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/audit', auditRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
