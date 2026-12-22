@@ -1,7 +1,8 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
+import { baseApi } from '../services/baseApi';
 import authReducer, { setCredentials } from '../features/auth/authSlice';
 import uiReducer, { showToast } from '../features/ui/uiSlice';
 import { AppShell } from '../components/organisms/AppShell';
@@ -11,14 +12,23 @@ import { DashboardPage } from '../pages/DashboardPage';
 import { UnauthorizedPage } from '../pages/UnauthorizedPage';
 import { RoleWorkspacePage } from '../pages/RoleWorkspacePage';
 
+jest.mock('../features/dashboard/dashboardApi', () => ({
+  useGetDashboardQuery: () => ({
+    isLoading: false,
+    data: { role: 'Employee', leaveBalance: { total: 20, pending: 0, available: 20 }, countsByStatus: {}, recentRequests: [] },
+  }),
+}));
+
 describe('AppShell, Toast, ProtectedRoute & RoleRoute', () => {
   beforeEach(() => {
     sessionStorage.clear();
   });
 
-  it('renders role-based NavBar links and dismisses toast messages', () => {
+  it('renders role-based NavBar links and auto-dismisses toast messages', () => {
+    jest.useFakeTimers();
     const store = configureStore({
-      reducer: { auth: authReducer, ui: uiReducer },
+      reducer: { [baseApi.reducerPath]: baseApi.reducer, auth: authReducer, ui: uiReducer },
+      middleware: (gdm) => gdm().concat(baseApi.middleware),
     });
     store.dispatch(showToast({ type: 'error', message: 'Unauthorized (401)' }));
 
@@ -46,8 +56,12 @@ describe('AppShell, Toast, ProtectedRoute & RoleRoute', () => {
     expect(screen.getByRole('link', { name: 'Admin' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Manager' })).not.toBeInTheDocument();
     expect(screen.getByText('Unauthorized (401)')).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('Dismiss'));
+
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
     expect(screen.queryByText('Unauthorized (401)')).not.toBeInTheDocument();
+    jest.useRealTimers();
   });
 
   it('redirects unauthenticated user to /login', () => {

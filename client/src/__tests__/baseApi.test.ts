@@ -5,6 +5,9 @@ import { workflowsApi } from '../features/workflows/workflowsApi';
 import { requestsApi } from '../features/requests/requestsApi';
 import { usersApi } from '../features/users/usersApi';
 import { delegationsApi } from '../features/delegations/delegationsApi';
+import { dashboardApi } from '../features/dashboard/dashboardApi';
+import { auditApi } from '../features/audit/auditApi';
+import { notificationsApi } from '../features/notifications/notificationsApi';
 import { setToken, getToken } from '../utils/tokenHelper';
 
 describe('baseApi centralized token & error handling', () => {
@@ -55,7 +58,12 @@ describe('baseApi centralized token & error handling', () => {
   it('transforms workflows, requests, and users API responses', async () => {
     global.fetch = jest.fn().mockImplementation(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.url;
-      if (url.includes('/requests/my') || url.includes('/requests/inbox') || url.includes('/delegations')) {
+      if (
+        url.includes('/requests/my') ||
+        url.includes('/requests/inbox') ||
+        url.includes('/delegations') ||
+        url.includes('/audit')
+      ) {
         return new Response(
           JSON.stringify({
             success: true,
@@ -101,5 +109,11 @@ describe('baseApi centralized token & error handling', () => {
     await store.dispatch(delegationsApi.endpoints.listDelegateCandidates.initiate());
     await store.dispatch(delegationsApi.endpoints.createDelegation.initiate({ delegateId: 'u2', startDate: '2026-12-20', endDate: '2026-12-21' }));
     await store.dispatch(delegationsApi.endpoints.revokeDelegation.initiate('d1'));
+    await store.dispatch(dashboardApi.endpoints.getDashboard.initiate());
+    await store.dispatch(auditApi.endpoints.listAuditEntries.initiate({}));
+    await store.dispatch(auditApi.endpoints.listAllRequests.initiate({}));
+    await store.dispatch(notificationsApi.endpoints.listNotifications.initiate());
+    await store.dispatch(notificationsApi.endpoints.markNotificationRead.initiate('n1'));
+    await store.dispatch(notificationsApi.endpoints.markAllNotificationsRead.initiate());
   });
 });

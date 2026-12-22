@@ -35,6 +35,26 @@ describe('App integration & session restoration', () => {
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
+      if (url.endsWith('/dashboard')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              role: 'Employee',
+              leaveBalance: { total: 20, pending: 0, available: 20 },
+              countsByStatus: {},
+              recentRequests: [],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.endsWith('/notifications')) {
+        return new Response(
+          JSON.stringify({ success: true, data: { items: [], unreadCount: 0 } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
       return new Response(
         JSON.stringify({ success: true, data: { message: 'Logged out' } }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }

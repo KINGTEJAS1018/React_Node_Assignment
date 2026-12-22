@@ -148,6 +148,12 @@ All responses follow a consistent envelope:
 | `POST` | `/api/manager-requests` | Bearer JWT | Raises a reporting-manager change request |
 | `GET` | `/api/manager-requests` | Bearer JWT (`Admin`) | Lists manager-change requests |
 | `POST` | `/api/manager-requests/:id/decide` | Bearer JWT (`Admin`) | Approves or rejects a manager-change request and notifies both users |
+| `GET` | `/api/dashboard` | Bearer JWT | Returns role-adapted dashboard metrics and recent requests |
+| `GET` | `/api/audit` | Bearer JWT (`HR`/`Admin`) | Paginated system-wide audit explorer |
+| `GET` | `/api/audit/requests` | Bearer JWT (`HR`/`Admin`) | Paginated organisation-wide requests with filters |
+| `GET` | `/api/notifications` | Bearer JWT | Lists user's notifications and unread count |
+| `PATCH` | `/api/notifications/:id/read` | Bearer JWT | Marks a notification as read |
+| `POST` | `/api/notifications/read-all` | Bearer JWT | Marks all notifications as read |
 
 ## Test Coverage
 
@@ -158,9 +164,9 @@ cd client && npm run test:coverage
 ```
 
 ### Server (`Jest + Supertest`)
-- **Suites**: 8 passed, 8 total (`44` tests)
-- **Coverage**: Statements `92.24%` | Branches `76.11%` | Functions `97.34%` | Lines `93.49%`
+- **Suites**: 9 passed, 9 total (`47` tests)
+- **Coverage**: Statements `92.68%` | Branches `75.08%` | Functions `97.70%` | Lines `93.82%`
 
 ### Client (`Jest + React Testing Library`)
-- **Suites**: 15 passed, 15 total (`32` tests)
+- **Suites**: 18 passed, 18 total (`37` tests)
 - **Coverage**: Passed all `>= 75%` global coverage thresholds (`npm run test:coverage` exited 0)
