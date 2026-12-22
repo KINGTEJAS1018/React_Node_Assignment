@@ -14,48 +14,39 @@ import {
 } from '../features/users/usersApi';
 import { useAuth } from '../hooks/useAuth';
 import { usePagination } from '../hooks/usePagination';
-import { useDebounce } from '../hooks/useDebounce';
+import { useFilters } from '../hooks/useFilters';
 import { useAppDispatch } from '../app/hooks';
 import { showToast } from '../features/ui/uiSlice';
-import { CreateRequestPayload, RequestStatus } from '../types/request.types';
+import { CreateRequestPayload } from '../types/request.types';
 import { LeaveBalanceCard } from '../components/molecules/LeaveBalanceCard';
 import { Pagination } from '../components/molecules/Pagination';
+import { FilterBar } from '../components/molecules/FilterBar';
+import { StatusBadge } from '../components/molecules/StatusBadge';
+import { SkeletonLoader } from '../components/atoms/SkeletonLoader';
+import { EmptyState } from '../components/molecules/EmptyState';
+import { ErrorState } from '../components/molecules/ErrorState';
 import { RequestForm } from '../components/organisms/RequestForm';
 import { ManagerRequestForm } from '../components/organisms/ManagerRequestForm';
-import { Badge } from '../components/atoms/Badge';
 import { Button } from '../components/atoms/Button';
-import { Spinner } from '../components/atoms/Spinner';
 
-const STATUS_BADGE: Record<
-  RequestStatus,
-  'warning' | 'success' | 'danger' | 'purple' | 'info'
-> = {
-  Pending: 'warning',
-  Approved: 'success',
-  Rejected: 'danger',
-  'Sent Back': 'purple',
-  Withdrawn: 'info',
-  Cancelled: 'info',
-};
+const INITIAL_FILTERS = { status: '', type: '' };
 
 export const RequestsPage: React.FC = () => {
   const { user } = useAuth();
   const { page, limit, setPage, resetPage } = usePagination(1, 5);
-  const [statusFilter, setStatusFilter] = useState<string>('');
-  const [typeFilter, setTypeFilter] = useState<string>('');
+  const { search, debouncedSearch, setSearch, filters, updateFilter, resetFilters } =
+    useFilters(INITIAL_FILTERS);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 300);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const managerSectionRef = useRef<HTMLDivElement | null>(null);
 
   const dispatch = useAppDispatch();
 
-  const { data: requestsData, isLoading } = useGetMyRequestsQuery({
+  const { data: requestsData, isLoading, isError, refetch } = useGetMyRequestsQuery({
     page,
     limit,
-    status: statusFilter || undefined,
-    type: typeFilter || undefined,
+    status: filters.status || undefined,
+    type: filters.type || undefined,
     search: debouncedSearch || undefined,
     sortBy: 'createdAt',
     sortOrder,
@@ -107,7 +98,8 @@ export const RequestsPage: React.FC = () => {
     }
   }
 
-  if (isLoading) return <Spinner label="Loading requests..." />;
+  if (isLoading) return <SkeletonLoader rows={5} />;
+  if (isError) return <ErrorState message="Failed to load requests." onRetry={refetch} />;
 
   const items = requestsData?.items || [];
   const hasPendingManagerReq = (myMgrReqs?.items || []).some(
@@ -143,46 +135,51 @@ export const RequestsPage: React.FC = () => {
           <div className="toolbar">
             <h2>Request History</h2>
             <div className="pagination-controls">
-              <input
-                type="search"
-                className="form-input"
-                placeholder="Search..."
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
+              <FilterBar
+                search={search}
+                onSearchChange={(val) => {
+                  setSearch(val);
+                  resetPage();
+                }}
+                selects={[
+                  {
+                    key: 'status',
+                    label: 'Filter by status',
+                    value: filters.status,
+                    options: [
+                      { label: 'All Statuses', value: '' },
+                      { label: 'Pending', value: 'Pending' },
+                      { label: 'Approved', value: 'Approved' },
+                      { label: 'Sent Back', value: 'Sent Back' },
+                      { label: 'Rejected', value: 'Rejected' },
+                      { label: 'Withdrawn', value: 'Withdrawn' },
+                    ],
+                    onChange: (val) => {
+                      updateFilter('status', val);
+                      resetPage();
+                    },
+                  },
+                  {
+                    key: 'type',
+                    label: 'Filter by type',
+                    value: filters.type,
+                    options: [
+                      { label: 'All Types', value: '' },
+                      { label: 'Leave', value: 'Leave' },
+                      { label: 'Work From Home', value: 'Work From Home' },
+                      { label: 'Expense Claim', value: 'Expense Claim' },
+                    ],
+                    onChange: (val) => {
+                      updateFilter('type', val);
+                      resetPage();
+                    },
+                  },
+                ]}
+                onReset={() => {
+                  resetFilters();
                   resetPage();
                 }}
               />
-              <select
-                aria-label="Filter by status"
-                className="form-input"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  resetPage();
-                }}
-              >
-                <option value="">All Statuses</option>
-                <option value="Pending">Pending</option>
-                <option value="Approved">Approved</option>
-                <option value="Sent Back">Sent Back</option>
-                <option value="Rejected">Rejected</option>
-                <option value="Withdrawn">Withdrawn</option>
-              </select>
-              <select
-                aria-label="Filter by type"
-                className="form-input"
-                value={typeFilter}
-                onChange={(e) => {
-                  setTypeFilter(e.target.value);
-                  resetPage();
-                }}
-              >
-                <option value="">All Types</option>
-                <option value="Leave">Leave</option>
-                <option value="Work From Home">Work From Home</option>
-                <option value="Expense Claim">Expense Claim</option>
-              </select>
               <Button
                 type="button"
                 variant="secondary"
@@ -196,13 +193,16 @@ export const RequestsPage: React.FC = () => {
           </div>
 
           {items.length === 0 ? (
-            <p className="page-meta">No requests found.</p>
+            <EmptyState
+              title="No requests found"
+              message="Raise your first request above or clear filters."
+            />
           ) : (
             <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>
-                    <th>ID & Type</th>
+                    <th>ID &amp; Type</th>
                     <th>Details</th>
                     <th>Status</th>
                     <th>Actions</th>
@@ -220,9 +220,7 @@ export const RequestsPage: React.FC = () => {
                           : `${req.days} day(s) — ${req.reason}`}
                       </td>
                       <td>
-                        <Badge variant={STATUS_BADGE[req.status]}>
-                          {req.status}
-                        </Badge>
+                        <StatusBadge status={req.status} />
                       </td>
                       <td className="pagination-controls">
                         <Button
@@ -265,7 +263,10 @@ export const RequestsPage: React.FC = () => {
         <div className="card">
           <h2>Request Details</h2>
           {!detailData ? (
-            <p className="page-meta">Select a request to view its approval path and audit trail.</p>
+            <EmptyState
+              title="No request selected"
+              message="Select a request to view its approval path and audit trail."
+            />
           ) : (
             <div className="stack">
               <div>

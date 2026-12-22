@@ -46,4 +46,29 @@ describe('InboxPage', () => {
       expect.objectContaining({ type: 'Leave' })
     );
   });
+
+  it('renders loading skeleton and error retry state', () => {
+    (useGetInboxQuery as jest.Mock).mockReturnValueOnce({ isLoading: true });
+    const { rerender } = render(
+      <MemoryRouter>
+        <InboxPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('status', { name: 'Loading content' })).toBeInTheDocument();
+
+    const refetch = jest.fn();
+    (useGetInboxQuery as jest.Mock).mockReturnValueOnce({
+      isLoading: false,
+      isError: true,
+      refetch,
+    });
+    rerender(
+      <MemoryRouter>
+        <InboxPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('Failed to load inbox.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(refetch).toHaveBeenCalled();
+  });
 });

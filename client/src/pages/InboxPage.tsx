@@ -1,27 +1,32 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { useGetInboxQuery } from '../features/requests/requestsApi';
 import { usePagination } from '../hooks/usePagination';
-import { useDebounce } from '../hooks/useDebounce';
+import { useFilters } from '../hooks/useFilters';
 import { Pagination } from '../components/molecules/Pagination';
+import { FilterBar } from '../components/molecules/FilterBar';
 import { StatusBadge } from '../components/molecules/StatusBadge';
+import { SkeletonLoader } from '../components/atoms/SkeletonLoader';
+import { EmptyState } from '../components/molecules/EmptyState';
+import { ErrorState } from '../components/molecules/ErrorState';
 import { Button } from '../components/atoms/Button';
-import { Spinner } from '../components/atoms/Spinner';
+
+const INITIAL_FILTERS = { type: '' };
 
 export const InboxPage: React.FC = () => {
   const { page, limit, setPage, resetPage } = usePagination(1, 10);
-  const [typeFilter, setTypeFilter] = useState('');
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 300);
+  const { search, debouncedSearch, setSearch, filters, updateFilter, resetFilters } =
+    useFilters(INITIAL_FILTERS);
 
-  const { data, isLoading } = useGetInboxQuery({
+  const { data, isLoading, isError, refetch } = useGetInboxQuery({
     page,
     limit,
-    type: typeFilter || undefined,
+    type: filters.type || undefined,
     search: debouncedSearch || undefined,
   });
 
-  if (isLoading) return <Spinner label="Loading approval inbox..." />;
+  if (isLoading) return <SkeletonLoader rows={5} />;
+  if (isError) return <ErrorState message="Failed to load inbox." onRetry={refetch} />;
 
   const items = data?.items || [];
 
@@ -40,42 +45,48 @@ export const InboxPage: React.FC = () => {
       <div className="card">
         <div className="toolbar">
           <h2>Pending Items ({data?.pagination?.total || 0})</h2>
-          <div className="pagination-controls">
-            <input
-              type="search"
-              className="form-input"
-              placeholder="Search reason or category..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                resetPage();
-              }}
-            />
-            <select
-              aria-label="Filter inbox by type"
-              className="form-input"
-              value={typeFilter}
-              onChange={(e) => {
-                setTypeFilter(e.target.value);
-                resetPage();
-              }}
-            >
-              <option value="">All Types</option>
-              <option value="Leave">Leave</option>
-              <option value="Work From Home">Work From Home</option>
-              <option value="Expense Claim">Expense Claim</option>
-            </select>
-          </div>
+          <FilterBar
+            search={search}
+            onSearchChange={(val) => {
+              setSearch(val);
+              resetPage();
+            }}
+            searchPlaceholder="Search reason or category..."
+            selects={[
+              {
+                key: 'type',
+                label: 'Filter inbox by type',
+                value: filters.type,
+                options: [
+                  { label: 'All Types', value: '' },
+                  { label: 'Leave', value: 'Leave' },
+                  { label: 'Work From Home', value: 'Work From Home' },
+                  { label: 'Expense Claim', value: 'Expense Claim' },
+                ],
+                onChange: (val) => {
+                  updateFilter('type', val);
+                  resetPage();
+                },
+              },
+            ]}
+            onReset={() => {
+              resetFilters();
+              resetPage();
+            }}
+          />
         </div>
 
         {items.length === 0 ? (
-          <p className="page-meta">All caught up — no pending requests in your inbox.</p>
+          <EmptyState
+            title="All caught up"
+            message="No pending requests in your inbox."
+          />
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th>ID & Type</th>
+                  <th>ID &amp; Type</th>
                   <th>Employee</th>
                   <th>Details</th>
                   <th>Step</th>

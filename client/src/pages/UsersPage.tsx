@@ -6,25 +6,30 @@ import {
   useUpdateUserMutation,
 } from '../features/users/usersApi';
 import { usePagination } from '../hooks/usePagination';
-import { useDebounce } from '../hooks/useDebounce';
+import { useFilters } from '../hooks/useFilters';
 import { useAppDispatch } from '../app/hooks';
 import { showToast } from '../features/ui/uiSlice';
 import { AdminUser } from '../types/user.types';
 import { UserRole } from '../types/auth.types';
 import { UserEditForm } from '../components/organisms/UserEditForm';
 import { Pagination } from '../components/molecules/Pagination';
+import { FilterBar } from '../components/molecules/FilterBar';
+import { SkeletonLoader } from '../components/atoms/SkeletonLoader';
+import { EmptyState } from '../components/molecules/EmptyState';
+import { ErrorState } from '../components/molecules/ErrorState';
 import { Badge } from '../components/atoms/Badge';
 import { Button } from '../components/atoms/Button';
-import { Spinner } from '../components/atoms/Spinner';
+
+const INITIAL_FILTERS = {};
 
 export const UsersPage: React.FC = () => {
   const { page, limit, setPage, resetPage } = usePagination(1, 10);
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 300);
+  const { search, debouncedSearch, setSearch, resetFilters } =
+    useFilters(INITIAL_FILTERS);
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
   const [rejectComments, setRejectComments] = useState<Record<string, string>>({});
 
-  const { data: usersData, isLoading } = useListUsersQuery({
+  const { data: usersData, isLoading, isError, refetch } = useListUsersQuery({
     page,
     limit,
     search: debouncedSearch || undefined,
@@ -71,7 +76,8 @@ export const UsersPage: React.FC = () => {
     }
   }
 
-  if (isLoading) return <Spinner label="Loading users..." />;
+  if (isLoading) return <SkeletonLoader rows={5} />;
+  if (isError) return <ErrorState message="Failed to load users." onRetry={refetch} />;
 
   const users = usersData?.items || [];
   const pendingManagerReqs = mgrReqData?.items || [];
@@ -81,7 +87,7 @@ export const UsersPage: React.FC = () => {
       <div className="page-header">
         <div>
           <div className="breadcrumb">ApproveIt / Admin / Users</div>
-          <h1 className="page-title">Users, Roles & Reporting Lines</h1>
+          <h1 className="page-title">Users, Roles &amp; Reporting Lines</h1>
           <p className="page-meta">
             Assign roles, reporting managers, leave balances, and review manager requests.
           </p>
@@ -101,55 +107,60 @@ export const UsersPage: React.FC = () => {
       <div className="card">
         <div className="toolbar">
           <h2>Users</h2>
-          <input
-            type="search"
-            className="form-input"
-            style={{ maxWidth: 260 }}
-            placeholder="Search name or email..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
+          <FilterBar
+            search={search}
+            onSearchChange={(val) => {
+              setSearch(val);
+              resetPage();
+            }}
+            searchPlaceholder="Search name or email..."
+            onReset={() => {
+              resetFilters();
               resetPage();
             }}
           />
         </div>
 
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Reporting Manager</th>
-                <th>Leave Balance</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td>{u.name}</td>
-                  <td>{u.email}</td>
-                  <td>
-                    <Badge variant="info">{u.role}</Badge>
-                  </td>
-                  <td>{u.managerName || 'None'}</td>
-                  <td>{u.leaveBalance} days</td>
-                  <td>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setEditingUser(u)}
-                    >
-                      Edit
-                    </Button>
-                  </td>
+        {users.length === 0 ? (
+          <EmptyState title="No users found" message="Try adjusting your search query." />
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Reporting Manager</th>
+                  <th>Leave Balance</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.id}>
+                    <td>{u.name}</td>
+                    <td>{u.email}</td>
+                    <td>
+                      <Badge variant="info">{u.role}</Badge>
+                    </td>
+                    <td>{u.managerName || 'None'}</td>
+                    <td>{u.leaveBalance} days</td>
+                    <td>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => setEditingUser(u)}
+                      >
+                        Edit
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {usersData?.pagination && (
           <Pagination pagination={usersData.pagination} onPageChange={setPage} />
@@ -159,7 +170,10 @@ export const UsersPage: React.FC = () => {
       <div className="card">
         <h2>Pending Manager Change Requests ({pendingManagerReqs.length})</h2>
         {pendingManagerReqs.length === 0 ? (
-          <p className="page-meta">No pending manager-change requests.</p>
+          <EmptyState
+            title="No pending requests"
+            message="All manager-change requests have been reviewed."
+          />
         ) : (
           <div className="stack">
             {pendingManagerReqs.map((mr) => (

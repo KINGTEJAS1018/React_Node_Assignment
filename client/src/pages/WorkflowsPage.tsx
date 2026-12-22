@@ -7,17 +7,29 @@ import { RequestType, WorkflowStep } from '../types/workflow.types';
 import { useAppDispatch } from '../app/hooks';
 import { showToast } from '../features/ui/uiSlice';
 import { WorkflowBuilder } from '../components/organisms/WorkflowBuilder';
-import { Spinner } from '../components/atoms/Spinner';
+import { SkeletonLoader } from '../components/atoms/SkeletonLoader';
+import { ErrorState } from '../components/molecules/ErrorState';
+import { FilterBar } from '../components/molecules/FilterBar';
+import { useFilters } from '../hooks/useFilters';
 import { Badge } from '../components/atoms/Badge';
 import { Button } from '../components/atoms/Button';
 
+const INITIAL_FILTERS = {};
+
 export const WorkflowsPage: React.FC = () => {
-  const { data: workflows, isLoading } = useListWorkflowsQuery();
+  const { data: workflows, isLoading, isError, refetch } = useListWorkflowsQuery();
   const [upsertWorkflow, { isLoading: isSaving }] = useUpsertWorkflowMutation();
   const [selectedType, setSelectedType] = useState<RequestType>('Leave');
+  const { search, debouncedSearch, setSearch, resetFilters } =
+    useFilters(INITIAL_FILTERS);
   const dispatch = useAppDispatch();
 
-  if (isLoading) return <Spinner label="Loading workflows..." />;
+  if (isLoading) return <SkeletonLoader rows={4} />;
+  if (isError) return <ErrorState message="Failed to load workflows." onRetry={refetch} />;
+
+  const filteredWorkflows = (workflows || []).filter((wf) =>
+    wf.requestType.toLowerCase().includes(debouncedSearch.toLowerCase())
+  );
 
   const activeWorkflow = workflows?.find((w) => w.requestType === selectedType);
 
@@ -44,8 +56,15 @@ export const WorkflowsPage: React.FC = () => {
         </div>
       </div>
 
+      <FilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Filter request types..."
+        onReset={resetFilters}
+      />
+
       <div className="grid-3">
-        {(workflows || []).map((wf) => (
+        {filteredWorkflows.map((wf) => (
           <div key={wf.requestType} className="card">
             <div className="toolbar">
               <strong>{wf.requestType}</strong>
