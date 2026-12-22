@@ -1,31 +1,129 @@
 import React from 'react';
-import { useSelector } from 'react-redux';
-import { RootState } from '../app/store';
-import { Badge } from '../components/atoms/Badge';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { useGetDashboardQuery } from '../features/dashboard/dashboardApi';
+import { StatCard } from '../components/molecules/StatCard';
+import { QuickActionCard } from '../components/molecules/QuickActionCard';
+import { LeaveBalanceCard } from '../components/molecules/LeaveBalanceCard';
+import { RecentRequestsList } from '../components/organisms/RecentRequestsList';
+import { Button } from '../components/atoms/Button';
+import { Spinner } from '../components/atoms/Spinner';
 
 export const DashboardPage: React.FC = () => {
-  const user = useSelector((state: RootState) => state.auth.user);
+  const { user } = useAuth();
+  const { data, isLoading } = useGetDashboardQuery();
 
   if (!user) return null;
+  if (isLoading) return <Spinner label="Loading dashboard..." />;
 
   const firstName = user.name.split(' ')[0];
+  const counts = data?.countsByStatus || {};
 
   return (
-    <section>
+    <section className="stack">
       <div className="page-header">
         <div>
           <div className="breadcrumb">ApproveIt / Dashboard</div>
           <h1 className="page-title">Welcome, {user.name}</h1>
           <p className="page-meta">
-            Good day, {firstName} • {user.email} • Role:{' '}
-            <Badge variant="info">{user.role}</Badge>
+            Good day, {firstName} • Role: {user.role} • Leave Balance:{' '}
+            {data?.leaveBalance.available ?? 0} days available
           </p>
         </div>
+        <Link to="/requests">
+          <Button type="button">+ New request</Button>
+        </Link>
       </div>
 
-      <div className="card">
-        <p>Your approval workspace is ready.</p>
+      {user.role === 'Employee' && (
+        <div className="grid-3">
+          <StatCard
+            label="Pending Requests"
+            value={counts.Pending || 0}
+            subtitle="Active requests in progress"
+          />
+          {data?.leaveBalance && <LeaveBalanceCard balance={data.leaveBalance} />}
+          <StatCard
+            label="Approved Requests"
+            value={counts.Approved || 0}
+            subtitle="Completed approvals"
+          />
+        </div>
+      )}
+
+      {user.role === 'Manager' && (
+        <div className="grid-3">
+          <StatCard
+            label="Pending Approvals"
+            value={data?.pendingApprovalsCount ?? 0}
+            subtitle="Waiting in your inbox"
+          />
+          <StatCard
+            label="Direct Reports"
+            value={data?.teamSize ?? 0}
+            subtitle="Team members"
+          />
+          {data?.leaveBalance && <LeaveBalanceCard balance={data.leaveBalance} />}
+        </div>
+      )}
+
+      {(user.role === 'HR' || user.role === 'Admin') && (
+        <div className="grid-3">
+          <StatCard
+            label="Total Requests"
+            value={data?.totalRequests ?? 0}
+            subtitle="Across the organisation"
+          />
+          <StatCard
+            label="Pending Requests"
+            value={counts.Pending || 0}
+            subtitle="Currently in progress"
+          />
+          <StatCard
+            label="Active Users"
+            value={data?.activeUsersCount ?? 0}
+            subtitle="Registered accounts"
+          />
+        </div>
+      )}
+
+      <div className="grid-3">
+        <QuickActionCard
+          title="My Requests"
+          description="Raise a Leave, WFH, or Expense request."
+          to="/requests"
+          ctaLabel="Open Requests"
+        />
+        {['Manager', 'HR', 'Admin'].includes(user.role) && (
+          <QuickActionCard
+            title="Approval Inbox"
+            description="Review pending requests waiting for your action."
+            to="/inbox"
+            ctaLabel="Open Inbox"
+          />
+        )}
+        {['HR', 'Admin'].includes(user.role) && (
+          <QuickActionCard
+            title="Audit Explorer"
+            description="Inspect all organisation requests and audit logs."
+            to="/audit"
+            ctaLabel="Open Audit"
+          />
+        )}
+        {user.role === 'Admin' && (
+          <QuickActionCard
+            title="Workflows & Users"
+            description="Configure approval chains and manage roles."
+            to="/workflows"
+            ctaLabel="Manage Workflows"
+          />
+        )}
       </div>
+
+      <RecentRequestsList
+        title={user.role === 'Manager' ? 'Recent Team Requests' : 'Recent Requests'}
+        requests={data?.recentRequests || []}
+      />
     </section>
   );
 };

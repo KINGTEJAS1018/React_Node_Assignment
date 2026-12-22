@@ -2,7 +2,7 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 export interface ToastItem {
   id: string;
-  type: 'error' | 'success' | 'info';
+  type: 'error' | 'success' | 'warning' | 'info';
   message: string;
 }
 

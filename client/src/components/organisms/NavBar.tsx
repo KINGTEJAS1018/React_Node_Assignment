@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { User, UserRole } from '../../types/auth.types';
 import { Badge } from '../atoms/Badge';
 import { Button } from '../atoms/Button';
+import { NotificationBell } from './NotificationBell';
 
 interface NavBarProps {
   user: User | null;
@@ -26,6 +27,7 @@ const ROLE_LINKS: Record<UserRole, Array<{ to: string; label: string }>> = {
     { to: '/inbox', label: 'Inbox' },
     { to: '/requests', label: 'My Requests' },
     { to: '/delegations', label: 'Delegations' },
+    { to: '/audit', label: 'Audit' },
     { to: '/hr', label: 'HR' },
   ],
   Admin: [
@@ -34,6 +36,7 @@ const ROLE_LINKS: Record<UserRole, Array<{ to: string; label: string }>> = {
     { to: '/requests', label: 'My Requests' },
     { to: '/workflows', label: 'Workflows' },
     { to: '/users', label: 'Users' },
+    { to: '/audit', label: 'Audit' },
     { to: '/admin', label: 'Admin' },
   ],
 };
@@ -83,6 +86,7 @@ export const NavBar: React.FC<NavBarProps> = ({ user, onLogout }) => {
       <div className="navbar-right">
         {user ? (
           <>
+            <NotificationBell />
             <span className="navbar-user">
               <span className="avatar">{getInitials(user.name)}</span>
               <span>{user.name}</span>
