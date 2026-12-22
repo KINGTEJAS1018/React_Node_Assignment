@@ -5,10 +5,14 @@ import { configureStore } from '@reduxjs/toolkit';
 import authReducer from '../features/auth/authSlice';
 import uiReducer from '../features/ui/uiSlice';
 import { RegisterPage } from '../pages/RegisterPage';
-import { useRegisterMutation } from '../features/auth/authApi';
+import {
+  useLazyCheckEmailQuery,
+  useRegisterMutation,
+} from '../features/auth/authApi';
 
 jest.mock('../features/auth/authApi', () => ({
   useRegisterMutation: jest.fn(),
+  useLazyCheckEmailQuery: jest.fn(),
 }));
 
 function renderRegister() {
@@ -28,20 +32,34 @@ function renderRegister() {
 }
 
 describe('RegisterPage', () => {
-  it('validates fields and has no role or manager inputs', () => {
+  beforeEach(() => {
+    (useLazyCheckEmailQuery as jest.Mock).mockReturnValue([
+      jest.fn().mockReturnValue({ unwrap: jest.fn().mockResolvedValue({ available: true }) }),
+      { isFetching: false },
+    ]);
+  });
+
+  it('validates fields on blur, checks async email, and has no role/manager inputs', async () => {
     (useRegisterMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }]);
+    (useLazyCheckEmailQuery as jest.Mock).mockReturnValue([
+      jest.fn().mockReturnValue({ unwrap: jest.fn().mockResolvedValue({ available: false }) }),
+      { isFetching: false },
+    ]);
     renderRegister();
 
     expect(screen.queryByLabelText(/role/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/manager/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /create account/i })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+    fireEvent.blur(screen.getByLabelText(/full name/i));
     expect(screen.getByText('Name must be at least 2 characters')).toBeInTheDocument();
-    expect(screen.getByText('Email is required')).toBeInTheDocument();
-    expect(screen.getByText('Password is required')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: '123' } });
-    fireEvent.blur(screen.getByLabelText(/password/i));
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'taken@example.com' } });
+    fireEvent.blur(screen.getByLabelText(/email/i));
+    expect(await screen.findByText('Email is already registered')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: '123' } });
+    fireEvent.blur(screen.getByLabelText('Password'));
     expect(screen.getByText('Password must be at least 6 characters')).toBeInTheDocument();
   });
 
@@ -67,7 +85,7 @@ describe('RegisterPage', () => {
 
     fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Bob' } });
     fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'bob@example.com' } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'secret123' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
     fireEvent.click(screen.getByRole('button', { name: /create account/i }));
 
     expect(await screen.findByText('Server name error')).toBeInTheDocument();
@@ -99,7 +117,7 @@ describe('RegisterPage', () => {
     fireEvent.change(screen.getByLabelText(/email/i), {
       target: { value: 'bob@example.com' },
     });
-    fireEvent.change(screen.getByLabelText(/password/i), {
+    fireEvent.change(screen.getByLabelText('Password'), {
       target: { value: 'secret123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /create account/i }));

@@ -1,17 +1,22 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '../app/hooks';
-import { useRegisterMutation } from '../features/auth/authApi';
+import {
+  useLazyCheckEmailQuery,
+  useRegisterMutation,
+} from '../features/auth/authApi';
 import { setCredentials } from '../features/auth/authSlice';
 import { ApiErrorResponse } from '../types/api.types';
 import { validateEmail, validateName, validatePassword } from '../utils/validation';
 import { FormField } from '../components/molecules/FormField';
+import { PasswordField } from '../components/molecules/PasswordField';
 import { Button } from '../components/atoms/Button';
 
 export const RegisterPage: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [emailAvailable, setEmailAvailable] = useState(true);
   const [errors, setErrors] = useState<{
     name?: string;
     email?: string;
@@ -19,8 +24,35 @@ export const RegisterPage: React.FC = () => {
   }>({});
 
   const [register, { isLoading }] = useRegisterMutation();
+  const [triggerCheckEmail, { isFetching: isCheckingEmail }] =
+    useLazyCheckEmailQuery();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+
+  const isFormValid =
+    !validateName(name) &&
+    !validateEmail(email) &&
+    !validatePassword(password, 6) &&
+    emailAvailable &&
+    !isCheckingEmail;
+
+  async function handleEmailBlur() {
+    const syncError = validateEmail(email);
+    if (syncError) {
+      setErrors((prev) => ({ ...prev, email: syncError }));
+      return;
+    }
+    try {
+      const res = await triggerCheckEmail(email.trim()).unwrap();
+      setEmailAvailable(res.available);
+      setErrors((prev) => ({
+        ...prev,
+        email: res.available ? undefined : 'Email is already registered',
+      }));
+    } catch {
+      setEmailAvailable(true);
+    }
+  }
 
   function validateAll(): boolean {
     const nextErrors = {
@@ -34,7 +66,7 @@ export const RegisterPage: React.FC = () => {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!validateAll()) return;
+    if (!validateAll() || !emailAvailable) return;
 
     try {
       const result = await register({
@@ -77,15 +109,22 @@ export const RegisterPage: React.FC = () => {
           label="Email"
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          onBlur={() => setErrors((prev) => ({ ...prev, email: validateEmail(email) }))}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setEmailAvailable(true);
+          }}
+          onBlur={handleEmailBlur}
           error={errors.email}
           placeholder="you@company.com"
         />
-        <FormField
+        {isCheckingEmail && (
+          <div className="page-meta" role="status">
+            Checking email availability...
+          </div>
+        )}
+        <PasswordField
           id="register-password"
           label="Password"
-          type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onBlur={() =>
@@ -94,7 +133,7 @@ export const RegisterPage: React.FC = () => {
           error={errors.password}
           placeholder="At least 6 characters"
         />
-        <Button type="submit" disabled={isLoading}>
+        <Button type="submit" disabled={isLoading || !isFormValid}>
           {isLoading ? 'Creating account...' : 'Create Account'}
         </Button>
       </form>

@@ -32,6 +32,10 @@ export const authApi = baseApi.injectEndpoints({
       transformResponse: (res: ApiSuccessResponse<{ user: User }>) => res.data.user,
       providesTags: ['Auth'],
     }),
+    checkEmail: builder.query<{ available: boolean }, string>({
+      query: (email) => ({ url: '/auth/check-email', params: { email } }),
+      transformResponse: (res: ApiSuccessResponse<{ available: boolean }>) => res.data,
+    }),
   }),
 });
 
@@ -40,4 +44,5 @@ export const {
   useLoginMutation,
   useLogoutMutation,
   useLazyGetMeQuery,
+  useLazyCheckEmailQuery,
 } = authApi;

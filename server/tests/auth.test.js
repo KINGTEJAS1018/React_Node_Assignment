@@ -224,5 +224,17 @@ describe('Auth API', () => {
       expect(adminRes.status).toBe(200);
       expect(adminRes.body.data.access).toBe('Admin');
     });
+
+    it('checks email availability', async () => {
+      User.findOne.mockResolvedValueOnce(null);
+      const availRes = await request(app).get('/api/auth/check-email?email=new@example.com');
+      expect(availRes.status).toBe(200);
+      expect(availRes.body.data.available).toBe(true);
+
+      User.findOne.mockResolvedValueOnce({ _id: 'existing' });
+      const takenRes = await request(app).get('/api/auth/check-email?email=taken@example.com');
+      expect(takenRes.status).toBe(200);
+      expect(takenRes.body.data.available).toBe(false);
+    });
   });
 });

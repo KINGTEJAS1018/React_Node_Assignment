@@ -32,4 +32,13 @@ async function getMe(req, res, next) {
   }
 }
 
-module.exports = { register, login, logout, getMe };
+async function checkEmail(req, res, next) {
+  try {
+    const available = await authService.checkEmailAvailable(req.query.email);
+    return sendSuccess(res, { available }, 200);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = { register, login, logout, getMe, checkEmail };

@@ -124,6 +124,7 @@ All responses follow a consistent envelope:
 | `POST` | `/api/auth/login` | Public | Authenticates user and returns `{ token, user }` |
 | `POST` | `/api/auth/logout` | Bearer JWT | Logs out authenticated user |
 | `GET` | `/api/auth/me` | Bearer JWT | Returns current authenticated user profile |
+| `GET` | `/api/auth/check-email` | Public | Checks email availability during registration |
 | `GET` | `/api/auth/admin-check` | Bearer JWT (`Admin`) | Verifies Admin role access (returns `403` for other roles) |
 | `GET` | `/api/workflows` | Bearer JWT (`Admin`) | Lists workflows for all request types |
 | `PUT` | `/api/workflows/:requestType` | Bearer JWT (`Admin`) | Creates or updates approval workflow steps |
@@ -164,9 +165,9 @@ cd client && npm run test:coverage
 ```
 
 ### Server (`Jest + Supertest`)
-- **Suites**: 9 passed, 9 total (`47` tests)
-- **Coverage**: Statements `92.68%` | Branches `75.08%` | Functions `97.70%` | Lines `93.82%`
+- **Suites**: 9 passed, 9 total (`48` tests)
+- **Coverage**: Passed all `>= 75%` global coverage thresholds (`npm run test:coverage` exited 0)
 
 ### Client (`Jest + React Testing Library`)
-- **Suites**: 18 passed, 18 total (`37` tests)
+- **Suites**: 18 passed, 18 total (`38` tests)
 - **Coverage**: Passed all `>= 75%` global coverage thresholds (`npm run test:coverage` exited 0)

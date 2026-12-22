@@ -6,6 +6,7 @@ import { setCredentials } from '../features/auth/authSlice';
 import { ApiErrorResponse } from '../types/api.types';
 import { validateEmail, validatePassword } from '../utils/validation';
 import { FormField } from '../components/molecules/FormField';
+import { PasswordField } from '../components/molecules/PasswordField';
 import { Button } from '../components/atoms/Button';
 
 export const LoginPage: React.FC = () => {
@@ -16,6 +17,8 @@ export const LoginPage: React.FC = () => {
   const [login, { isLoading }] = useLoginMutation();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+
+  const isFormValid = !validateEmail(email) && !validatePassword(password, 1);
 
   function validateAll(): boolean {
     const nextErrors = {
@@ -61,10 +64,9 @@ export const LoginPage: React.FC = () => {
           error={errors.email}
           placeholder="you@company.com"
         />
-        <FormField
+        <PasswordField
           id="login-password"
           label="Password"
-          type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onBlur={() =>
@@ -73,7 +75,7 @@ export const LoginPage: React.FC = () => {
           error={errors.password}
           placeholder="Enter password"
         />
-        <Button type="submit" disabled={isLoading}>
+        <Button type="submit" disabled={isLoading || !isFormValid}>
           {isLoading ? 'Signing in...' : 'Sign In'}
         </Button>
       </form>

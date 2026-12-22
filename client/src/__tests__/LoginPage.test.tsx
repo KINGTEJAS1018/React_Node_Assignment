@@ -28,19 +28,26 @@ function renderLogin() {
 }
 
 describe('LoginPage', () => {
-  it('validates required fields and email pattern', () => {
+  it('disables submit until valid, toggles password visibility, and validates on blur', () => {
     (useLoginMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }]);
     renderLogin();
 
-    fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    const submitBtn = screen.getByRole('button', { name: /sign in/i });
+    expect(submitBtn).toBeDisabled();
+
+    fireEvent.blur(screen.getByLabelText(/email/i));
     expect(screen.getByText('Email is required')).toBeInTheDocument();
-    expect(screen.getByText('Password is required')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/email/i), {
       target: { value: 'invalid-email' },
     });
     fireEvent.blur(screen.getByLabelText(/email/i));
     expect(screen.getByText('Enter a valid email address')).toBeInTheDocument();
+
+    const pwdInput = screen.getByLabelText('Password') as HTMLInputElement;
+    expect(pwdInput.type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(pwdInput.type).toBe('text');
   });
 
   it('maps server validation errors to form fields', async () => {
@@ -65,7 +72,7 @@ describe('LoginPage', () => {
     fireEvent.change(screen.getByLabelText(/email/i), {
       target: { value: 'alice@example.com' },
     });
-    fireEvent.change(screen.getByLabelText(/password/i), {
+    fireEvent.change(screen.getByLabelText('Password'), {
       target: { value: 'password123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
@@ -95,7 +102,7 @@ describe('LoginPage', () => {
     fireEvent.change(screen.getByLabelText(/email/i), {
       target: { value: 'alice@example.com' },
     });
-    fireEvent.change(screen.getByLabelText(/password/i), {
+    fireEvent.change(screen.getByLabelText('Password'), {
       target: { value: 'password123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /sign in/i }));

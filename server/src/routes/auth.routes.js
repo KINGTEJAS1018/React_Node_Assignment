@@ -92,6 +92,23 @@ router.get('/me', authenticate, authController.getMe);
 
 /**
  * @swagger
+ * /auth/check-email:
+ *   get:
+ *     summary: Check whether an email address is available for registration
+ *     tags: [Auth]
+ *     parameters:
+ *       - in: query
+ *         name: email
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Availability boolean
+ */
+router.get('/check-email', authController.checkEmail);
+
+/**
+ * @swagger
  * /auth/admin-check:
  *   get:
  *     summary: Verify Admin role access

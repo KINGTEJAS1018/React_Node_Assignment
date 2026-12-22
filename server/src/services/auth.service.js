@@ -69,4 +69,10 @@ async function getMe(userId) {
   return mapUser(user);
 }
 
-module.exports = { register, login, getMe, mapUser };
+async function checkEmailAvailable(email) {
+  if (!email) return false;
+  const existing = await User.findOne({ email: String(email).trim().toLowerCase() });
+  return !existing;
+}
+
+module.exports = { register, login, getMe, checkEmailAvailable, mapUser };
