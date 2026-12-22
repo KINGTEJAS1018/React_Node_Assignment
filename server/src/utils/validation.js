@@ -127,6 +127,31 @@ const decideManagerRequestSchema = z
     }
   });
 
+const versionBodySchema = z.object({
+  version: z.number().int().min(0).optional(),
+});
+
+const commentActionSchema = z.object({
+  comment: z.string().trim().min(1, 'Comment is required').max(500),
+  version: z.number().int().min(0).optional(),
+});
+
+const createDelegationSchema = z
+  .object({
+    delegateId: z.string().min(1, 'Delegate user is required'),
+    startDate: z.string().min(1, 'Start date is required'),
+    endDate: z.string().min(1, 'End date is required'),
+  })
+  .superRefine((data, ctx) => {
+    if (new Date(data.endDate) < new Date(data.startDate)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endDate'],
+        message: 'End date cannot be before start date',
+      });
+    }
+  });
+
 module.exports = {
   registerSchema,
   loginSchema,
@@ -135,4 +160,7 @@ module.exports = {
   updateUserSchema,
   createManagerRequestSchema,
   decideManagerRequestSchema,
+  versionBodySchema,
+  commentActionSchema,
+  createDelegationSchema,
 };

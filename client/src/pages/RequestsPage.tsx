@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   useCreateRequestMutation,
   useGetLeaveBalanceQuery,
@@ -231,6 +232,11 @@ export const RequestsPage: React.FC = () => {
                         >
                           View
                         </Button>
+                        <Link to={`/requests/${req.id}`}>
+                          <Button type="button" variant="secondary">
+                            Details
+                          </Button>
+                        </Link>
                         {req.status === 'Pending' && (
                           <Button
                             type="button"

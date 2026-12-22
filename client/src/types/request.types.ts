@@ -20,11 +20,13 @@ export interface RequestStep {
   status: string;
   actedAt: string | null;
   comment: string | null;
+  escalated?: boolean;
 }
 
 export interface RequestItem {
   id: string;
   requestNumber: number;
+  version: number;
   ownerId: string;
   ownerName: string | null;
   type: RequestType;
@@ -49,8 +51,24 @@ export interface AuditEntryItem {
   action: string;
   actorName: string;
   actorRole: string | null;
+  onBehalfOfName?: string | null;
   comment: string | null;
   createdAt: string;
+}
+
+export interface RequestPermissions {
+  canApprove: boolean;
+  canReject: boolean;
+  canSendBack: boolean;
+  canWithdraw: boolean;
+  canResubmit: boolean;
+  canCancel: boolean;
+}
+
+export interface RequestDetailResponse {
+  request: RequestItem;
+  auditTrail: AuditEntryItem[];
+  permissions: RequestPermissions;
 }
 
 export interface LeaveBalanceSummary {

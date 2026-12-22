@@ -1,9 +1,9 @@
 import { baseApi } from '../../services/baseApi';
 import { ApiSuccessResponse, PaginationMeta } from '../../types/api.types';
 import {
-  AuditEntryItem,
   CreateRequestPayload,
   LeaveBalanceSummary,
+  RequestDetailResponse,
   RequestItem,
 } from '../../types/request.types';
 
@@ -30,38 +30,104 @@ export const requestsApi = baseApi.injectEndpoints({
       }),
       providesTags: ['Requests'],
     }),
+    getInbox: builder.query<
+      { items: RequestItem[]; pagination: PaginationMeta },
+      MyRequestsParams
+    >({
+      query: (params) => ({ url: '/requests/inbox', params }),
+      transformResponse: (res: ApiSuccessResponse<RequestItem[]>) => ({
+        items: res.data,
+        pagination: res.pagination!,
+      }),
+      providesTags: ['Inbox'],
+    }),
     getLeaveBalance: builder.query<LeaveBalanceSummary, void>({
       query: () => '/requests/balance',
       transformResponse: (res: ApiSuccessResponse<LeaveBalanceSummary>) => res.data,
       providesTags: ['Requests'],
     }),
-    getRequestById: builder.query<
-      { request: RequestItem; auditTrail: AuditEntryItem[] },
-      string
-    >({
+    getRequestById: builder.query<RequestDetailResponse, string>({
       query: (id) => `/requests/${id}`,
-      transformResponse: (
-        res: ApiSuccessResponse<{ request: RequestItem; auditTrail: AuditEntryItem[] }>
-      ) => res.data,
-      providesTags: ['Requests'],
+      transformResponse: (res: ApiSuccessResponse<RequestDetailResponse>) => res.data,
+      providesTags: ['Requests', 'Inbox'],
     }),
     createRequest: builder.mutation<RequestItem, CreateRequestPayload>({
       query: (body) => ({ url: '/requests', method: 'POST', body }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
-      invalidatesTags: ['Requests'],
+      invalidatesTags: ['Requests', 'Inbox'],
     }),
     withdrawRequest: builder.mutation<RequestItem, string>({
       query: (id) => ({ url: `/requests/${id}/withdraw`, method: 'POST' }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
-      invalidatesTags: ['Requests'],
+      invalidatesTags: ['Requests', 'Inbox'],
+    }),
+    approveRequest: builder.mutation<RequestItem, { id: string; version?: number }>({
+      query: ({ id, version }) => ({
+        url: `/requests/${id}/approve`,
+        method: 'POST',
+        body: { version },
+      }),
+      transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
+      invalidatesTags: ['Requests', 'Inbox'],
+    }),
+    rejectRequest: builder.mutation<
+      RequestItem,
+      { id: string; comment: string; version?: number }
+    >({
+      query: ({ id, comment, version }) => ({
+        url: `/requests/${id}/reject`,
+        method: 'POST',
+        body: { comment, version },
+      }),
+      transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
+      invalidatesTags: ['Requests', 'Inbox'],
+    }),
+    sendBackRequest: builder.mutation<
+      RequestItem,
+      { id: string; comment: string; version?: number }
+    >({
+      query: ({ id, comment, version }) => ({
+        url: `/requests/${id}/send-back`,
+        method: 'POST',
+        body: { comment, version },
+      }),
+      transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
+      invalidatesTags: ['Requests', 'Inbox'],
+    }),
+    resubmitRequest: builder.mutation<
+      RequestItem,
+      { id: string; payload: CreateRequestPayload; version?: number }
+    >({
+      query: ({ id, payload, version }) => ({
+        url: `/requests/${id}/resubmit`,
+        method: 'POST',
+        body: { ...payload, version },
+      }),
+      transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
+      invalidatesTags: ['Requests', 'Inbox'],
+    }),
+    cancelRequest: builder.mutation<RequestItem, { id: string; version?: number }>({
+      query: ({ id, version }) => ({
+        url: `/requests/${id}/cancel`,
+        method: 'POST',
+        body: { version },
+      }),
+      transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
+      invalidatesTags: ['Requests', 'Inbox'],
     }),
   }),
 });
 
 export const {
   useGetMyRequestsQuery,
+  useGetInboxQuery,
   useGetLeaveBalanceQuery,
   useGetRequestByIdQuery,
   useCreateRequestMutation,
   useWithdrawRequestMutation,
+  useApproveRequestMutation,
+  useRejectRequestMutation,
+  useSendBackRequestMutation,
+  useResubmitRequestMutation,
+  useCancelRequestMutation,
 } = requestsApi;

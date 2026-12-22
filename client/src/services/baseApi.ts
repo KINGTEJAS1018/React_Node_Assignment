@@ -50,6 +50,15 @@ const baseQueryWithErrorHandling: BaseQueryFn<
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithErrorHandling,
-  tagTypes: ['Health', 'Auth', 'Workflows', 'Requests', 'Users', 'ManagerRequests'],
+  tagTypes: [
+    'Health',
+    'Auth',
+    'Workflows',
+    'Requests',
+    'Inbox',
+    'Users',
+    'ManagerRequests',
+    'Delegations',
+  ],
   endpoints: () => ({}),
 });

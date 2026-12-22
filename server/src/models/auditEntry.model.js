@@ -18,6 +18,11 @@ const auditEntrySchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    onBehalfOfId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
     comment: { type: String, default: null },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
