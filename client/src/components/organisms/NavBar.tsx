@@ -12,17 +12,21 @@ interface NavBarProps {
 const ROLE_LINKS: Record<UserRole, Array<{ to: string; label: string }>> = {
   Employee: [
     { to: '/', label: 'Dashboard' },
+    { to: '/requests', label: 'My Requests' },
   ],
   Manager: [
     { to: '/', label: 'Dashboard' },
+    { to: '/requests', label: 'My Requests' },
     { to: '/manager', label: 'Manager' },
   ],
   HR: [
     { to: '/', label: 'Dashboard' },
+    { to: '/requests', label: 'My Requests' },
     { to: '/hr', label: 'HR' },
   ],
   Admin: [
     { to: '/', label: 'Dashboard' },
+    { to: '/requests', label: 'My Requests' },
     { to: '/workflows', label: 'Workflows' },
     { to: '/admin', label: 'Admin' },
   ],

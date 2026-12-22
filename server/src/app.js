@@ -6,6 +6,7 @@ const swaggerSpec = require('./config/swagger');
 const healthRoutes = require('./routes/health.routes');
 const authRoutes = require('./routes/auth.routes');
 const workflowRoutes = require('./routes/workflow.routes');
+const requestRoutes = require('./routes/request.routes');
 const { notFoundHandler, errorHandler } = require('./middleware/error.middleware');
 
 const app = express();
@@ -17,6 +18,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/workflows', workflowRoutes);
+app.use('/api/requests', requestRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

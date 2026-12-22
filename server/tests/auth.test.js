@@ -46,6 +46,7 @@ describe('Auth API', () => {
         email: 'alice@example.com',
         role: 'Employee',
         managerId: null,
+        leaveBalance: 0,
         isActive: true,
         createdAt: '2026-01-01T00:00:00.000Z',
       });
@@ -182,6 +183,7 @@ describe('Auth API', () => {
         email: 'alice@example.com',
         role: 'Employee',
         managerId: null,
+        leaveBalance: 0,
         isActive: true,
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
       });

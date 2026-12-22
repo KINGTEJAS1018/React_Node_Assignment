@@ -35,6 +35,9 @@ const UnauthorizedPage = lazy(() =>
 const WorkflowsPage = lazy(() =>
   import('./pages/WorkflowsPage').then((m) => ({ default: m.WorkflowsPage }))
 );
+const RequestsPage = lazy(() =>
+  import('./pages/RequestsPage').then((m) => ({ default: m.RequestsPage }))
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
@@ -125,6 +128,14 @@ export const App: React.FC = () => {
                     description="Configure approval workflows, roles, and system settings."
                   />
                 </RoleRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/requests"
+            element={
+              <ProtectedRoute>
+                <RequestsPage />
               </ProtectedRoute>
             }
           />

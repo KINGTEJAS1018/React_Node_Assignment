@@ -11,6 +11,7 @@ function mapUser(user) {
     email: user.email,
     role: user.role,
     managerId: user.managerId ? String(user.managerId) : null,
+    leaveBalance: user.leaveBalance ?? 0,
     isActive: user.isActive,
     createdAt: user.createdAt,
   };

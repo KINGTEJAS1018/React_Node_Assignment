@@ -31,6 +31,11 @@ const userSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    leaveBalance: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     isActive: {
       type: Boolean,
       default: true,
