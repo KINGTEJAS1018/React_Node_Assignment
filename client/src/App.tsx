@@ -32,6 +32,9 @@ const RoleWorkspacePage = lazy(() =>
 const UnauthorizedPage = lazy(() =>
   import('./pages/UnauthorizedPage').then((m) => ({ default: m.UnauthorizedPage }))
 );
+const WorkflowsPage = lazy(() =>
+  import('./pages/WorkflowsPage').then((m) => ({ default: m.WorkflowsPage }))
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
@@ -121,6 +124,16 @@ export const App: React.FC = () => {
                     title="Admin Workspace"
                     description="Configure approval workflows, roles, and system settings."
                   />
+                </RoleRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/workflows"
+            element={
+              <ProtectedRoute>
+                <RoleRoute allowedRoles={['Admin']}>
+                  <WorkflowsPage />
                 </RoleRoute>
               </ProtectedRoute>
             }
