@@ -87,12 +87,12 @@ This guide provides step-by-step manual test cases, boundary/edge cases, expecte
 - **If it fails (What Went Wrong):**
   - *Valid seeded user gets `401`:* `npm run seed` was not run against the current `MONGO_URI`, or database was wiped.
 
-### TC-04: Page Refresh Behavior (In-Memory Token)
+### TC-04: Page Refresh Behavior (Session Restoration)
 - **Steps:**
   1. While logged in on `/`, press **F5** (Browser Refresh).
-- **Expected:** Because `tokenHelper.ts` stores the JWT in memory (`let authToken: string | null = null`), refreshing clears the in-memory session and `ProtectedRoute` redirects immediately to `/login`.
+- **Expected:** `tokenHelper.ts` keeps the session in `sessionStorage`, so after refresh the user stays signed in and the Dashboard reloads. Logout clears it and redirects to `/login`.
 - **If it fails (What Went Wrong):**
-  - *User stays logged in after F5:* `tokenHelper.ts` was reverted to `sessionStorage` or `localStorage`, or stale cached bundle is served by Vite.
+  - *User is sent to `/login` after F5:* the session was not written to `sessionStorage` (check `tokenHelper.ts`) or the stored token expired.
 
 ### TC-05: Logout (`204 No Content`)
 - **Steps:**

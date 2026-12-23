@@ -121,8 +121,8 @@ sequenceDiagram
 
 ## 4. Architectural Decisions & Viva Q&A
 
-1. **Why store the JWT in memory (`tokenHelper.ts`) instead of `localStorage` or `sessionStorage`?**
-   - Storing JWTs in `localStorage` exposes them to XSS across tabs/sessions. Keeping storage behind a single `tokenHelper.ts` module (`getToken`, `setToken`, `clearToken`) isolates the choice to one file; using an in-memory variable ensures tokens never touch browser disk storage and a page refresh cleanly resets the session back to `/login`.
+1. **Why store the session in `sessionStorage` (via `tokenHelper.ts`) instead of `localStorage`?**
+   - The spec requires staying signed in across a refresh. `sessionStorage` survives a refresh but is scoped to the tab and cleared when it closes, unlike `localStorage`, which persists across tabs and restarts. All access sits behind a single `tokenHelper.ts` module (`getToken`, `setToken`, `clearToken`), so the storage choice lives in one file.
 
 2. **Why use Node's built-in `crypto.scrypt` instead of `bcryptjs`?**
    - `crypto.scrypt` is native to Node.js (zero external dependency), memory-hard against brute-force/GPU attacks, paired with a unique 16-byte random salt per user (`crypto.randomBytes`) and constant-time comparison (`crypto.timingSafeEqual`) to prevent timing attacks.
@@ -175,7 +175,7 @@ npm run dev      # http://localhost:5173
 
 ### Recommended Live Demo Flow
 1. **Health & Swagger:** Open `/health` (Server & DB `UP`) and `http://localhost:5000/api-docs`.
-2. **Auth & Guards:** Register a new user (confirm async email check, Confirm Password, `Employee` role, no manager). Refresh page to show in-memory session clears back to `/login`. Log in as Employee and try `/workflows` → `403` / `/unauthorized`.
+2. **Auth & Guards:** Register a new user (confirm async email check, Confirm Password, `Employee` role, no manager). Refresh the page to show the session is restored. Log in as Employee and try `/workflows` → `403` / `/unauthorized`.
 3. **Workflow Config:** Log in as `admin@approveit.test` → Workflows → inspect/edit conditional `days > 3` or `amount > 5000` HR step.
 4. **Raise & Lifecycle:** Log in as `employee1@approveit.test` → raise a 5-day Leave (triggers Manager → HR). Log in as `manager1@approveit.test` → Inbox → Send Back with comment → Employee edits & resubmits → Manager approves → `hr@approveit.test` approves (balance deducted) → Employee cancels before start date (balance restored).
 5. **Delegation & Escalation:** Delegate from `manager1` to `manager2`, verify `on behalf of` in `AuditTimeline`. Wait 1 minute on a seeded pending request (timeout = 1 min) to demonstrate automatic escalation to `hr@approveit.test`.
