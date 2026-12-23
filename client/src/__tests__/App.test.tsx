@@ -20,7 +20,7 @@ describe('App integration & session handling', () => {
       </Provider>
     );
 
-    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
   });
 
   it('restores session on load when token exists and logs out', async () => {

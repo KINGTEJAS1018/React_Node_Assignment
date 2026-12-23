@@ -12,6 +12,7 @@ import { ErrorState } from '../components/molecules/ErrorState';
 import { FilterBar } from '../components/molecules/FilterBar';
 import { useFilters } from '../hooks/useFilters';
 import { Badge } from '../components/atoms/Badge';
+import { TypeChip } from '../components/molecules/TypeChip';
 import { Button } from '../components/atoms/Button';
 
 const INITIAL_FILTERS = {};
@@ -67,7 +68,7 @@ export const WorkflowsPage: React.FC = () => {
         {filteredWorkflows.map((wf) => (
           <div key={wf.requestType} className="card">
             <div className="toolbar">
-              <strong>{wf.requestType}</strong>
+              <TypeChip type={wf.requestType} />
               <Badge variant={wf.steps.length ? 'success' : 'warning'}>
                 {wf.steps.length} {wf.steps.length === 1 ? 'step' : 'steps'}
               </Badge>

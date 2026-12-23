@@ -5,6 +5,7 @@ import { usePagination } from '../hooks/usePagination';
 import { useFilters } from '../hooks/useFilters';
 import { Pagination } from '../components/molecules/Pagination';
 import { FilterBar } from '../components/molecules/FilterBar';
+import { TypeChip } from '../components/molecules/TypeChip';
 import { StatusBadge } from '../components/molecules/StatusBadge';
 import { SkeletonLoader } from '../components/atoms/SkeletonLoader';
 import { EmptyState } from '../components/molecules/EmptyState';
@@ -118,7 +119,7 @@ export const InboxPage: React.FC = () => {
                 {items.map((req) => (
                   <tr key={req.id}>
                     <td>
-                      <strong>#{req.requestNumber}</strong> {req.type}
+                      <strong>#{req.requestNumber}</strong> <TypeChip type={req.type} />
                     </td>
                     <td>{req.ownerName || 'Employee'}</td>
                     <td>
