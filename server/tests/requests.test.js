@@ -25,6 +25,7 @@ jest.mock('../src/models/request.model', () => ({
     findById: jest.fn(),
     create: jest.fn(),
     countDocuments: jest.fn(),
+    findOneAndUpdate: jest.fn(),
   },
 }));
 
@@ -46,6 +47,7 @@ describe('Requests API', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     delegationService.isActiveDelegateFor.mockResolvedValue(false);
+    delegationService.getActiveDelegatorIds.mockResolvedValue([]);
   });
 
   it('rejects request if employee has no reporting manager', async () => {
@@ -166,19 +168,17 @@ describe('Requests API', () => {
     expect(createRes.status).toBe(201);
     expect(createRes.body.data.requestNumber).toBe(2041);
 
-    const saveMock = jest.fn().mockResolvedValue({});
-    Request.findById
-      .mockResolvedValueOnce({
-        _id: createdDoc._id,
-        ownerId: empId,
-        status: 'Pending',
-        save: saveMock,
-      })
-      .mockReturnValueOnce({
-        populate: jest.fn().mockReturnValue({
-          populate: jest.fn().mockResolvedValue({ ...createdDoc, status: 'Withdrawn' }),
-        }),
-      });
+    Request.findById.mockResolvedValueOnce({
+      _id: createdDoc._id,
+      ownerId: empId,
+      status: 'Pending',
+      version: 0,
+    });
+    Request.findOneAndUpdate.mockReturnValueOnce({
+      populate: jest.fn().mockReturnValue({
+        populate: jest.fn().mockResolvedValue({ ...createdDoc, status: 'Withdrawn' }),
+      }),
+    });
 
     const withdrawRes = await request(app)
       .post(`/api/v1/requests/${createdDoc._id}/withdraw`)
@@ -267,7 +267,7 @@ describe('Requests API', () => {
     const badWithdraw = await request(app)
       .post('/api/v1/requests/507f1f77bcf86cd799439055/withdraw')
       .set('Authorization', `Bearer ${empToken}`);
-    expect(badWithdraw.status).toBe(400);
+    expect(badWithdraw.status).toBe(409);
 
     const invalidCreate = await request(app)
       .post('/api/v1/requests')

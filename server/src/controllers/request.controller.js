@@ -66,7 +66,11 @@ async function getRequestHistory(req, res, next) {
 
 async function withdrawRequest(req, res, next) {
   try {
-    const updated = await requestService.withdrawRequest(req.params.id, req.user.id);
+    const updated = await lifecycleService.withdrawRequest(
+      req.params.id,
+      req.user.id,
+      req.body?.version
+    );
     return sendSuccess(res, updated);
   } catch (err) {
     return next(err);
@@ -75,7 +79,7 @@ async function withdrawRequest(req, res, next) {
 
 async function getInbox(req, res, next) {
   try {
-    const { page, limit, sortOrder } = parsePagination(req.query);
+    const { page, limit, sortBy, sortOrder } = parsePagination(req.query);
     const { items, pagination } = await requestService.getInboxRequests(
       req.user.id,
       req.user.role,
@@ -84,6 +88,7 @@ async function getInbox(req, res, next) {
         limit,
         type: req.query.type,
         search: req.query.search,
+        sortBy,
         sortOrder,
       }
     );
@@ -102,6 +107,7 @@ async function performAction(req, res, next) {
         req.params.id,
         req.user.id,
         req.user.role,
+        comment,
         version
       );
     } else if (action === 'reject') {

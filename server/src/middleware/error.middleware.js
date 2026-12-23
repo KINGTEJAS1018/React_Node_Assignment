@@ -26,6 +26,20 @@ function errorHandler(err, _req, res, _next) {
     });
   }
 
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_JSON', message: 'Request body is not valid JSON' },
+    });
+  }
+
+  if (err.name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_ID', message: `Invalid value for ${err.path}` },
+    });
+  }
+
   if (err.name === 'ValidationError') {
     const details = Object.values(err.errors).map((e) => ({
       field: e.path,

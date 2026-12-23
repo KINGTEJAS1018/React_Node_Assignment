@@ -12,10 +12,10 @@ async function createDelegation(req, res, next) {
 
 async function listMyDelegations(req, res, next) {
   try {
-    const { page, limit } = parsePagination(req.query);
+    const { page, limit, sortBy, sortOrder } = parsePagination(req.query);
     const { items, pagination } = await delegationService.listMyDelegations(
       req.user.id,
-      { page, limit }
+      { page, limit, sortBy, sortOrder }
     );
     return sendPaginated(res, items, pagination);
   } catch (err) {

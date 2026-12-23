@@ -43,4 +43,10 @@ function parsePagination(query = {}) {
   return { page, limit, sortBy, sortOrder };
 }
 
-module.exports = { sendSuccess, sendPaginated, parsePagination };
+function buildSort(allowed, sortBy, sortOrder, defaultOrder = 'desc') {
+  const field = allowed.includes(sortBy) ? sortBy : allowed[0];
+  const order = ['asc', 'desc'].includes(sortOrder) ? sortOrder : defaultOrder;
+  return { [field]: order === 'asc' ? 1 : -1 };
+}
+
+module.exports = { sendSuccess, sendPaginated, parsePagination, buildSort };

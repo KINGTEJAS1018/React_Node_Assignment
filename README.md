@@ -127,7 +127,7 @@ All responses follow a consistent envelope:
 | `PUT` | `/api/v1/users/:id` | Bearer JWT (`Admin`) | Updates role, reporting manager (loop-checked), or leave balance |
 | `POST` | `/api/v1/manager-change-requests` | Bearer JWT | Raises a reporting-manager change request |
 | `GET` | `/api/v1/manager-change-requests` | Bearer JWT | Lists own (Employee) or all (Admin) manager-change requests |
-| `POST` | `/api/v1/manager-change-requests/:id/decide` | Bearer JWT (`Admin`) | Approves or rejects a manager-change request and notifies both users |
+| `POST` | `/api/v1/manager-change-requests/:id/decision` | Bearer JWT (`Admin`) | Approves or rejects a manager-change request and notifies both users |
 | `GET` | `/api/v1/leave-balance` | Bearer JWT | Returns user's total, pending, and available leave balance |
 | `GET` | `/api/v1/workflows` | Bearer JWT (`Admin`) | Lists workflows for all request types |
 | `GET` | `/api/v1/workflows/:id` | Bearer JWT (`Admin`) | Gets workflow detail by ID or request type |

@@ -1,6 +1,7 @@
 const { Delegation } = require('../models/delegation.model');
 const { User } = require('../models/user.model');
 const ApiError = require('../utils/ApiError');
+const { buildSort } = require('../utils/response');
 
 function mapDelegation(doc) {
   return {
@@ -96,7 +97,7 @@ async function createDelegation(delegatorId, { delegateId, startDate, endDate })
   return mapDelegation(populated);
 }
 
-async function listMyDelegations(userId, { page = 1, limit = 10 }) {
+async function listMyDelegations(userId, { page = 1, limit = 10, sortBy, sortOrder }) {
   const filter = { $or: [{ delegatorId: userId }, { delegateId: userId }] };
   const skip = (page - 1) * limit;
 
@@ -104,7 +105,7 @@ async function listMyDelegations(userId, { page = 1, limit = 10 }) {
     Delegation.find(filter)
       .populate('delegatorId', 'name')
       .populate('delegateId', 'name email')
-      .sort({ createdAt: -1 })
+      .sort(buildSort(['createdAt', 'startDate', 'endDate'], sortBy, sortOrder))
       .skip(skip)
       .limit(limit),
     Delegation.countDocuments(filter),

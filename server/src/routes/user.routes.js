@@ -19,6 +19,19 @@ const router = express.Router();
  *         description: List of managers
  */
 router.get('/managers', authenticate, userController.listManagers);
+
+/**
+ * @swagger
+ * /users/delegates:
+ *   get:
+ *     summary: List active users eligible as delegates (Manager/HR)
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of eligible delegates
+ */
 router.get('/delegates', authenticate, authorize('Manager', 'HR'), userController.listDelegates);
 
 /**

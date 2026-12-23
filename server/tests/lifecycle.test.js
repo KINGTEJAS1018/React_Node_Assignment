@@ -16,6 +16,7 @@ jest.mock('../src/models/request.model', () => ({
     findById: jest.fn(),
     findOneAndUpdate: jest.fn(),
     find: jest.fn(),
+    findOne: jest.fn(),
   },
 }));
 
@@ -291,7 +292,7 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
       .post('/api/v1/requests/r7/cancel')
       .set('Authorization', `Bearer ${empToken}`)
       .send({});
-    expect(lateCancel.status).toBe(400);
+    expect(lateCancel.status).toBe(409);
     expect(lateCancel.body.error.code).toBe('LEAVE_ALREADY_STARTED');
 
     // Delegate acting on behalf of approver
@@ -336,7 +337,7 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
       .post('/api/v1/requests/r6/actions')
       .set('Authorization', `Bearer ${mgrToken}`)
       .send({ action: 'approve' });
-    expect(badApprove.status).toBe(400);
+    expect(badApprove.status).toBe(409);
 
     // Insufficient leave balance at final approval
     Request.findById.mockResolvedValueOnce({
@@ -374,6 +375,9 @@ describe('Lifecycle, Inbox & Concurrency API', () => {
       version: 1,
     });
     User.findById.mockResolvedValueOnce({ _id: empId, managerId: mgrId });
+    Request.findOne.mockResolvedValueOnce(null);
+    User.findById.mockResolvedValueOnce({ _id: empId, leaveBalance: 10 });
+    Request.find.mockResolvedValueOnce([]);
     workflowService.evaluateWorkflow.mockResolvedValueOnce([
       { order: 1, approverType: 'Role', approverRole: 'HR', escalationTimeoutMinutes: 720 },
     ]);

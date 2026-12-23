@@ -27,7 +27,7 @@ async function processEscalations(now = new Date()) {
     if (elapsedMs < step.escalationTimeoutMinutes * 60000) continue;
 
     const targetId = await findEscalationTarget(step.approverId);
-    if (!targetId) continue;
+    if (!targetId || String(targetId) === String(step.approverId)) continue;
 
     const updated = await Request.findOneAndUpdate(
       {
@@ -59,13 +59,22 @@ async function processEscalations(now = new Date()) {
       comment: `Step ${idx + 1} timed out after ${step.escalationTimeoutMinutes} minutes`,
     });
 
-    await Notification.create({
-      userId: targetId,
-      title: `Escalated: Request #${reqDoc.requestNumber}`,
-      message: `${reqDoc.type} request #${reqDoc.requestNumber} escalated to you due to step timeout.`,
-      entityType: 'Request',
-      entityId: reqDoc._id,
-    });
+    await Notification.insertMany([
+      {
+        userId: targetId,
+        title: `Escalated: Request #${reqDoc.requestNumber}`,
+        message: `${reqDoc.type} request #${reqDoc.requestNumber} escalated to you due to step timeout.`,
+        entityType: 'Request',
+        entityId: reqDoc._id,
+      },
+      {
+        userId: reqDoc.ownerId,
+        title: `Escalated: Request #${reqDoc.requestNumber}`,
+        message: `Your ${reqDoc.type} request #${reqDoc.requestNumber} was escalated because the step timed out.`,
+        entityType: 'Request',
+        entityId: reqDoc._id,
+      },
+    ]);
   }
 
   return escalatedCount;

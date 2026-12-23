@@ -8,6 +8,7 @@ async function listUsers(req, res, next) {
       page,
       limit,
       search: req.query.search,
+      role: req.query.role,
       sortBy,
       sortOrder,
     });

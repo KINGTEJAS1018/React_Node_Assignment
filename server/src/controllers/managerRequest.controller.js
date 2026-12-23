@@ -15,19 +15,21 @@ async function createManagerRequest(req, res, next) {
 
 async function listManagerRequests(req, res, next) {
   try {
-    const { page, limit } = parsePagination(req.query);
+    const { page, limit, sortBy, sortOrder } = parsePagination(req.query);
     if (req.user.role === 'Admin') {
       const { items, pagination } = await managerRequestService.listManagerRequests({
         page,
         limit,
         status: req.query.status,
+        sortBy,
+        sortOrder,
       });
       return sendPaginated(res, items, pagination);
     }
 
     const { items, pagination } = await managerRequestService.getMyManagerRequests(
       req.user.id,
-      { page, limit }
+      { page, limit, sortBy, sortOrder }
     );
     return sendPaginated(res, items, pagination);
   } catch (err) {

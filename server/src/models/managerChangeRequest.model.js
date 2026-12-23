@@ -29,6 +29,11 @@ const managerChangeRequestSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+managerChangeRequestSchema.index(
+  { employeeId: 1 },
+  { unique: true, partialFilterExpression: { status: 'Pending' } }
+);
+
 const ManagerChangeRequest = mongoose.model(
   'ManagerChangeRequest',
   managerChangeRequestSchema

@@ -42,7 +42,7 @@ jest.mock('../src/models/auditEntry.model', () => ({
 }));
 
 jest.mock('../src/models/notification.model', () => ({
-  Notification: { create: jest.fn() },
+  Notification: { create: jest.fn(), insertMany: jest.fn() },
 }));
 
 describe('Delegations & Auto-Escalation', () => {
@@ -144,10 +144,11 @@ describe('Delegations & Auto-Escalation', () => {
     });
     Request.findOneAndUpdate.mockResolvedValueOnce({ _id: 'r5' });
     AuditEntry.create.mockResolvedValueOnce({});
-    Notification.create.mockResolvedValueOnce({});
+    Notification.insertMany.mockResolvedValueOnce([]);
 
     const count = await processEscalations(new Date());
     expect(count).toBe(1);
+    expect(Notification.insertMany.mock.calls[0][0].map((n) => n.userId)).toEqual(['dir1', undefined]);
     expect(AuditEntry.create).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'Escalated', actorId: 'dir1' })
     );

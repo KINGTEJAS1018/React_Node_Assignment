@@ -4,6 +4,9 @@ const { AuditEntry } = require('../models/auditEntry.model');
 const workflowService = require('./workflow.service');
 const delegationService = require('./delegation.service');
 const ApiError = require('../utils/ApiError');
+const { buildSort } = require('../utils/response');
+
+const MAX_NUMBER_ATTEMPTS = 3;
 
 function mapRequest(doc) {
   return {
@@ -41,6 +44,14 @@ function mapRequest(doc) {
   };
 }
 
+function isStepApprover(step, userId, role) {
+  if (!step) return false;
+  if (step.approverId && String(step.approverId._id || step.approverId) === String(userId)) {
+    return true;
+  }
+  return step.approverType === 'Role' && step.approverRole === role;
+}
+
 function computeDays(startDate, endDate) {
   const start = new Date(startDate);
   const end = new Date(endDate);
@@ -49,7 +60,30 @@ function computeDays(startDate, endDate) {
   return Math.floor((end - start) / 86400000) + 1;
 }
 
-async function getLeaveBalanceSummary(userId) {
+async function resolveApprovalSteps(evaluatedSteps, owner) {
+  return Promise.all(
+    evaluatedSteps.map(async (step, idx) => {
+      let approverId = null;
+      if (step.approverType === 'ReportingManager') {
+        approverId = owner.managerId;
+      } else if (step.approverRole) {
+        const roleUser = await User.findOne({ role: step.approverRole, isActive: true });
+        approverId = roleUser ? roleUser._id : null;
+      }
+      return {
+        order: idx + 1,
+        approverType: step.approverType,
+        approverRole: step.approverRole,
+        approverId,
+        escalationTimeoutMinutes: step.escalationTimeoutMinutes,
+        status: 'Pending',
+        escalated: false,
+      };
+    })
+  );
+}
+
+async function getLeaveBalanceSummary(userId, excludeRequestId = null) {
   const user = await User.findById(userId);
   if (!user) {
     throw new ApiError(404, 'USER_NOT_FOUND', 'User not found');
@@ -59,6 +93,7 @@ async function getLeaveBalanceSummary(userId) {
     ownerId: userId,
     type: 'Leave',
     status: { $in: ['Pending', 'Sent Back'] },
+    ...(excludeRequestId ? { _id: { $ne: excludeRequestId } } : {}),
   });
 
   const pending = pendingLeaves.reduce((sum, r) => sum + (r.days || 0), 0);
@@ -69,6 +104,36 @@ async function getLeaveBalanceSummary(userId) {
     pending,
     available: Math.max(0, total - pending),
   };
+}
+
+async function assertDatesAvailable(userId, type, startDate, endDate, days, excludeRequestId = null) {
+  const overlapping = await Request.findOne({
+    ownerId: userId,
+    type: { $in: ['Leave', 'Work From Home'] },
+    status: { $in: ['Pending', 'Approved', 'Sent Back'] },
+    startDate: { $lte: endDate },
+    endDate: { $gte: startDate },
+    ...(excludeRequestId ? { _id: { $ne: excludeRequestId } } : {}),
+  });
+
+  if (overlapping) {
+    throw new ApiError(
+      409,
+      'OVERLAPPING_DATES',
+      'You already have a Pending or Approved request for overlapping dates'
+    );
+  }
+
+  if (type === 'Leave') {
+    const balance = await getLeaveBalanceSummary(userId, excludeRequestId);
+    if (days > balance.available) {
+      throw new ApiError(
+        400,
+        'INSUFFICIENT_LEAVE_BALANCE',
+        `Insufficient leave balance. Available: ${balance.available} days, requested: ${days} days`
+      );
+    }
+  }
 }
 
 async function createRequest(userId, payload) {
@@ -93,32 +158,7 @@ async function createRequest(userId, payload) {
     endDate = new Date(payload.endDate);
     days = computeDays(startDate, endDate);
 
-    const overlapping = await Request.findOne({
-      ownerId: userId,
-      type: { $in: ['Leave', 'Work From Home'] },
-      status: { $in: ['Pending', 'Approved'] },
-      startDate: { $lte: endDate },
-      endDate: { $gte: startDate },
-    });
-
-    if (overlapping) {
-      throw new ApiError(
-        409,
-        'OVERLAPPING_DATES',
-        'You already have a Pending or Approved request for overlapping dates'
-      );
-    }
-
-    if (payload.type === 'Leave') {
-      const balance = await getLeaveBalanceSummary(userId);
-      if (days > balance.available) {
-        throw new ApiError(
-          400,
-          'INSUFFICIENT_LEAVE_BALANCE',
-          `Insufficient leave balance. Available: ${balance.available} days, requested: ${days} days`
-        );
-      }
-    }
+    await assertDatesAvailable(userId, payload.type, startDate, endDate, days);
   }
 
   const evaluatedSteps = await workflowService.evaluateWorkflow(payload.type, {
@@ -126,31 +166,9 @@ async function createRequest(userId, payload) {
     amount: payload.amount ?? null,
   });
 
-  const resolvedSteps = await Promise.all(
-    evaluatedSteps.map(async (step, idx) => {
-      let approverId = null;
-      if (step.approverType === 'ReportingManager') {
-        approverId = user.managerId;
-      } else if (step.approverRole) {
-        const roleUser = await User.findOne({ role: step.approverRole, isActive: true });
-        approverId = roleUser ? roleUser._id : null;
-      }
+  const resolvedSteps = await resolveApprovalSteps(evaluatedSteps, user);
 
-      return {
-        order: idx + 1,
-        approverType: step.approverType,
-        approverRole: step.approverRole,
-        approverId,
-        escalationTimeoutMinutes: step.escalationTimeoutMinutes,
-        status: 'Pending',
-      };
-    })
-  );
-
-  const last = await Request.findOne().sort({ requestNumber: -1 }).select('requestNumber');
-  const requestNumber = last ? last.requestNumber + 1 : 2001;
-
-  const created = await Request.create({
+  const buildDoc = (requestNumber) => ({
     requestNumber,
     ownerId: userId,
     type: payload.type,
@@ -167,6 +185,16 @@ async function createRequest(userId, payload) {
     currentStepIndex: 0,
     stepStartedAt: new Date(),
   });
+
+  let created;
+  for (let attempt = 1; !created; attempt += 1) {
+    const last = await Request.findOne().sort({ requestNumber: -1 }).select('requestNumber');
+    try {
+      created = await Request.create(buildDoc(last ? last.requestNumber + 1 : 2001));
+    } catch (err) {
+      if (err.code !== 11000 || attempt >= MAX_NUMBER_ATTEMPTS) throw err;
+    }
+  }
 
   await AuditEntry.create({
     entityType: 'Request',
@@ -229,9 +257,15 @@ async function getRequestById(requestId, userId, userRole) {
 
   const isOwner = String(reqDoc.ownerId._id || reqDoc.ownerId) === String(userId);
   const isApprover = reqDoc.steps.some(
-    (s) => s.approverId && String(s.approverId._id || s.approverId) === String(userId)
+    (s) =>
+      isStepApprover(s, userId, userRole) ||
+      (s.actedBy && String(s.actedBy._id || s.actedBy) === String(userId))
   );
-  if (!isOwner && !isApprover && !['HR', 'Admin'].includes(userRole)) {
+  const delegatorIds = await delegationService.getActiveDelegatorIds(userId);
+  const isDelegate = reqDoc.steps.some(
+    (s) => s.approverId && delegatorIds.includes(String(s.approverId._id || s.approverId))
+  );
+  if (!isOwner && !isApprover && !isDelegate && !['HR', 'Admin'].includes(userRole)) {
     throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to view this request');
   }
 
@@ -244,19 +278,14 @@ async function getRequestById(requestId, userId, userRole) {
     .sort({ createdAt: 1 });
 
   const currentStep = reqDoc.steps[reqDoc.currentStepIndex];
-  let isCurrentApprover = false;
-  if (reqDoc.status === 'Pending' && currentStep) {
-    if (currentStep.approverId && String(currentStep.approverId._id || currentStep.approverId) === String(userId)) {
-      isCurrentApprover = true;
-    } else if (!currentStep.approverId && currentStep.approverType === 'Role' && currentStep.approverRole === userRole) {
-      isCurrentApprover = true;
-    } else if (currentStep.approverId) {
-      isCurrentApprover = await delegationService.isActiveDelegateFor(
-        userId,
-        currentStep.approverId._id || currentStep.approverId
-      );
-    }
-  }
+  const isCurrentApprover =
+    reqDoc.status === 'Pending' &&
+    Boolean(currentStep) &&
+    (isStepApprover(currentStep, userId, userRole) ||
+      Boolean(
+        currentStep.approverId &&
+          delegatorIds.includes(String(currentStep.approverId._id || currentStep.approverId))
+      ));
 
   return {
     request: mapRequest(reqDoc),
@@ -287,7 +316,7 @@ async function getRequestById(requestId, userId, userRole) {
 async function getInboxRequests(
   userId,
   userRole,
-  { page = 1, limit = 10, type, search, sortOrder = 'asc' }
+  { page = 1, limit = 10, type, search, sortBy, sortOrder }
 ) {
   const delegatorIds = await delegationService.getActiveDelegatorIds(userId);
   const approverIds = [String(userId), ...delegatorIds];
@@ -304,15 +333,15 @@ async function getInboxRequests(
   const allPending = await Request.find(filter)
     .populate('ownerId', 'name')
     .populate('steps.approverId', 'name')
-    .sort({ createdAt: sortOrder === 'desc' ? -1 : 1 });
+    .sort(buildSort(['createdAt', 'requestNumber', 'type'], sortBy, sortOrder, 'asc'));
 
   const matched = allPending.filter((reqDoc) => {
     const step = reqDoc.steps[reqDoc.currentStepIndex];
     if (!step) return false;
-    if (step.approverId) {
-      return approverIds.includes(String(step.approverId._id || step.approverId));
-    }
-    return step.approverType === 'Role' && step.approverRole === userRole;
+    return (
+      isStepApprover(step, userId, userRole) ||
+      Boolean(step.approverId && approverIds.includes(String(step.approverId._id || step.approverId)))
+    );
   });
 
   const total = matched.length;
@@ -322,48 +351,15 @@ async function getInboxRequests(
   return { items, pagination: { page, limit, total } };
 }
 
-async function withdrawRequest(requestId, userId) {
-  const reqDoc = await Request.findById(requestId);
-  if (!reqDoc) {
-    throw new ApiError(404, 'REQUEST_NOT_FOUND', 'Request not found');
-  }
-
-  if (String(reqDoc.ownerId) !== String(userId)) {
-    throw new ApiError(403, 'FORBIDDEN', 'Only the request owner can withdraw it');
-  }
-
-  if (!['Pending', 'Sent Back'].includes(reqDoc.status)) {
-    throw new ApiError(
-      400,
-      'INVALID_STATUS_TRANSITION',
-      `Cannot withdraw a request with status ${reqDoc.status}`
-    );
-  }
-
-  reqDoc.status = 'Withdrawn';
-  await reqDoc.save();
-
-  await AuditEntry.create({
-    entityType: 'Request',
-    entityId: reqDoc._id,
-    action: 'Withdrawn',
-    actorId: userId,
-  });
-
-  const populated = await Request.findById(reqDoc._id)
-    .populate('ownerId', 'name')
-    .populate('steps.approverId', 'name');
-
-  return mapRequest(populated);
-}
-
 module.exports = {
   createRequest,
   getMyRequests,
   getInboxRequests,
   getRequestById,
-  withdrawRequest,
   getLeaveBalanceSummary,
   computeDays,
+  isStepApprover,
+  resolveApprovalSteps,
+  assertDatesAvailable,
   mapRequest,
 };

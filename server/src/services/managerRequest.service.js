@@ -4,6 +4,9 @@ const { AuditEntry } = require('../models/auditEntry.model');
 const { Notification } = require('../models/notification.model');
 const { validateReportingLine } = require('./user.service');
 const ApiError = require('../utils/ApiError');
+const { buildSort } = require('../utils/response');
+
+const SORT_FIELDS = ['createdAt', 'status'];
 
 function mapManagerRequest(doc) {
   return {
@@ -71,13 +74,13 @@ async function createManagerRequest(employeeId, { requestedManagerId, reason }) 
   return mapManagerRequest(populated);
 }
 
-async function getMyManagerRequests(employeeId, { page = 1, limit = 10 }) {
+async function getMyManagerRequests(employeeId, { page = 1, limit = 10, sortBy, sortOrder }) {
   const skip = (page - 1) * limit;
   const [items, total] = await Promise.all([
     ManagerChangeRequest.find({ employeeId })
       .populate('employeeId', 'name email')
       .populate('requestedManagerId', 'name')
-      .sort({ createdAt: -1 })
+      .sort(buildSort(SORT_FIELDS, sortBy, sortOrder))
       .skip(skip)
       .limit(limit),
     ManagerChangeRequest.countDocuments({ employeeId }),
@@ -89,7 +92,7 @@ async function getMyManagerRequests(employeeId, { page = 1, limit = 10 }) {
   };
 }
 
-async function listManagerRequests({ page = 1, limit = 10, status }) {
+async function listManagerRequests({ page = 1, limit = 10, status, sortBy, sortOrder }) {
   const filter = {};
   if (status) filter.status = status;
 
@@ -98,7 +101,7 @@ async function listManagerRequests({ page = 1, limit = 10, status }) {
     ManagerChangeRequest.find(filter)
       .populate('employeeId', 'name email')
       .populate('requestedManagerId', 'name')
-      .sort({ createdAt: -1 })
+      .sort(buildSort(SORT_FIELDS, sortBy, sortOrder))
       .skip(skip)
       .limit(limit),
     ManagerChangeRequest.countDocuments(filter),
@@ -117,7 +120,7 @@ async function decideManagerRequest(id, adminId, { decision, comment }) {
   }
 
   if (reqDoc.status !== 'Pending') {
-    throw new ApiError(400, 'ALREADY_DECIDED', 'This request has already been decided');
+    throw new ApiError(409, 'ALREADY_DECIDED', 'This request has already been decided');
   }
 
   const employee = await User.findById(reqDoc.employeeId);

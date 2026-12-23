@@ -1,17 +1,23 @@
 const { AuditEntry } = require('../models/auditEntry.model');
 const { Request } = require('../models/request.model');
+const { buildSort } = require('../utils/response');
 
-async function listAuditEntries({ page = 1, limit = 10, entityType, action }) {
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function listAuditEntries({ page = 1, limit = 10, entityType, action, search, sortBy, sortOrder }) {
   const filter = {};
   if (entityType) filter.entityType = entityType;
   if (action) filter.action = action;
+  if (search) filter.comment = { $regex: escapeRegex(search), $options: 'i' };
 
   const skip = (page - 1) * limit;
   const [items, total] = await Promise.all([
     AuditEntry.find(filter)
       .populate('actorId', 'name role')
       .populate('onBehalfOfId', 'name')
-      .sort({ createdAt: -1 })
+      .sort(buildSort(['createdAt', 'action'], sortBy, sortOrder))
       .skip(skip)
       .limit(limit),
     AuditEntry.countDocuments(filter),
@@ -41,7 +47,8 @@ async function listAllRequests({
   startDate,
   endDate,
   search,
-  sortOrder = 'desc',
+  sortBy,
+  sortOrder,
 }) {
   const filter = {};
   if (status) filter.status = status;
@@ -67,7 +74,7 @@ async function listAllRequests({
   const [items, total] = await Promise.all([
     Request.find(filter)
       .populate('ownerId', 'name email')
-      .sort({ createdAt: sortOrder === 'asc' ? 1 : -1 })
+      .sort(buildSort(['createdAt', 'requestNumber', 'status', 'type'], sortBy, sortOrder))
       .skip(skip)
       .limit(limit),
     Request.countDocuments(filter),

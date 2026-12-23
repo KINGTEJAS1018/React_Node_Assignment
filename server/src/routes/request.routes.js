@@ -147,7 +147,7 @@ router.put('/:id', authenticate, validate(createRequestValidator), requestContro
  *       200:
  *         description: Request withdrawn
  */
-router.post('/:id/withdraw', authenticate, requestController.withdrawRequest);
+router.post('/:id/withdraw', authenticate, validate(versionBodyValidator), requestController.withdrawRequest);
 
 /**
  * @swagger

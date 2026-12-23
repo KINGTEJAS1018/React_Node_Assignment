@@ -135,7 +135,7 @@ describe('Users & Manager Change Requests API', () => {
     Notification.insertMany.mockResolvedValue([]);
 
     const decideRes = await request(app)
-      .post('/api/v1/manager-change-requests/mcr1/decide')
+      .post('/api/v1/manager-change-requests/mcr1/decision')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ decision: 'Approved', comment: 'Approved transfer' });
 
@@ -146,7 +146,7 @@ describe('Users & Manager Change Requests API', () => {
 
   it('requires comment when rejecting manager change request', async () => {
     const res = await request(app)
-      .post('/api/v1/manager-change-requests/mcr1/decide')
+      .post('/api/v1/manager-change-requests/mcr1/decision')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ decision: 'Rejected' });
 
@@ -268,7 +268,7 @@ describe('Users & Manager Change Requests API', () => {
     Notification.insertMany.mockResolvedValueOnce([]);
 
     const rejectRes = await request(app)
-      .post('/api/v1/manager-change-requests/mcr2/decide')
+      .post('/api/v1/manager-change-requests/mcr2/decision')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ decision: 'Rejected', comment: 'Not approved' });
     expect(rejectRes.status).toBe(200);

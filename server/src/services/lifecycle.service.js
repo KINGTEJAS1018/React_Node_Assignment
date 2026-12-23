@@ -11,11 +11,7 @@ async function resolveApproverAuthority(reqDoc, actorId, actorRole) {
   const step = reqDoc.steps[reqDoc.currentStepIndex];
   if (!step) return { permitted: false, onBehalfOfId: null };
 
-  if (step.approverId && String(step.approverId) === String(actorId)) {
-    return { permitted: true, onBehalfOfId: null };
-  }
-
-  if (!step.approverId && step.approverType === 'Role' && step.approverRole === actorRole) {
+  if (requestService.isStepApprover(step, actorId, actorRole)) {
     return { permitted: true, onBehalfOfId: null };
   }
 
@@ -27,6 +23,12 @@ async function resolveApproverAuthority(reqDoc, actorId, actorRole) {
   }
 
   return { permitted: false, onBehalfOfId: null };
+}
+
+function assertNotOwner(reqDoc, actorId) {
+  if (String(reqDoc.ownerId) === String(actorId)) {
+    throw new ApiError(403, 'FORBIDDEN', 'You cannot act on your own request');
+  }
 }
 
 async function atomicUpdateRequest(reqDoc, expectedVersion, updateSet) {
@@ -49,13 +51,14 @@ async function atomicUpdateRequest(reqDoc, expectedVersion, updateSet) {
   return updated;
 }
 
-async function approveRequest(requestId, actorId, actorRole, expectedVersion) {
+async function approveRequest(requestId, actorId, actorRole, comment, expectedVersion) {
   const reqDoc = await Request.findById(requestId);
   if (!reqDoc) throw new ApiError(404, 'REQUEST_NOT_FOUND', 'Request not found');
   if (reqDoc.status !== 'Pending') {
-    throw new ApiError(400, 'INVALID_STATUS_TRANSITION', `Cannot approve a ${reqDoc.status} request`);
+    throw new ApiError(409, 'INVALID_STATUS_TRANSITION', `Cannot approve a ${reqDoc.status} request`);
   }
 
+  assertNotOwner(reqDoc, actorId);
   const { permitted, onBehalfOfId } = await resolveApproverAuthority(reqDoc, actorId, actorRole);
   if (!permitted) {
     throw new ApiError(403, 'FORBIDDEN', 'You are not the assigned approver for this step');
@@ -86,6 +89,7 @@ async function approveRequest(requestId, actorId, actorRole, expectedVersion) {
       [`steps.${idx}.actedBy`]: actorId,
       [`steps.${idx}.actedAt`]: new Date(),
       [`steps.${idx}.onBehalfOf`]: onBehalfOfId,
+      ...(comment ? { [`steps.${idx}.comment`]: comment } : {}),
     });
   } catch (err) {
     if (isFinalStep && reqDoc.type === 'Leave') {
@@ -100,6 +104,7 @@ async function approveRequest(requestId, actorId, actorRole, expectedVersion) {
     action: 'Approved',
     actorId,
     onBehalfOfId,
+    comment,
   });
 
   if (isFinalStep) {
@@ -119,9 +124,10 @@ async function rejectOrSendBack(requestId, actorId, actorRole, action, comment, 
   const reqDoc = await Request.findById(requestId);
   if (!reqDoc) throw new ApiError(404, 'REQUEST_NOT_FOUND', 'Request not found');
   if (reqDoc.status !== 'Pending') {
-    throw new ApiError(400, 'INVALID_STATUS_TRANSITION', `Cannot ${action} a ${reqDoc.status} request`);
+    throw new ApiError(409, 'INVALID_STATUS_TRANSITION', `Cannot ${action} a ${reqDoc.status} request`);
   }
 
+  assertNotOwner(reqDoc, actorId);
   const { permitted, onBehalfOfId } = await resolveApproverAuthority(reqDoc, actorId, actorRole);
   if (!permitted) {
     throw new ApiError(403, 'FORBIDDEN', 'You are not the assigned approver for this step');
@@ -166,10 +172,22 @@ async function resubmitRequest(requestId, ownerId, payload, expectedVersion) {
     throw new ApiError(403, 'FORBIDDEN', 'Only the request owner can resubmit it');
   }
   if (reqDoc.status !== 'Sent Back') {
-    throw new ApiError(400, 'INVALID_STATUS_TRANSITION', 'Only Sent Back requests can be resubmitted');
+    throw new ApiError(409, 'INVALID_STATUS_TRANSITION', 'Only Sent Back requests can be resubmitted');
+  }
+
+  if (payload.type && payload.type !== reqDoc.type) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Request type cannot be changed on resubmit');
   }
 
   const user = await User.findById(ownerId);
+  if (!user?.managerId) {
+    throw new ApiError(
+      400,
+      'NO_REPORTING_MANAGER',
+      'You must have a reporting manager assigned before resubmitting a request'
+    );
+  }
+
   let days = reqDoc.days;
   let startDate = reqDoc.startDate;
   let endDate = reqDoc.endDate;
@@ -178,6 +196,14 @@ async function resubmitRequest(requestId, ownerId, payload, expectedVersion) {
     startDate = new Date(payload.startDate);
     endDate = new Date(payload.endDate);
     days = requestService.computeDays(startDate, endDate);
+    await requestService.assertDatesAvailable(
+      ownerId,
+      reqDoc.type,
+      startDate,
+      endDate,
+      days,
+      reqDoc._id
+    );
   }
 
   const evaluated = await workflowService.evaluateWorkflow(reqDoc.type, {
@@ -185,26 +211,7 @@ async function resubmitRequest(requestId, ownerId, payload, expectedVersion) {
     amount: payload.amount ?? reqDoc.amount ?? null,
   });
 
-  const resetSteps = await Promise.all(
-    evaluated.map(async (step, idx) => {
-      let approverId = null;
-      if (step.approverType === 'ReportingManager') {
-        approverId = user.managerId;
-      } else if (step.approverRole) {
-        const roleUser = await User.findOne({ role: step.approverRole, isActive: true });
-        approverId = roleUser ? roleUser._id : null;
-      }
-      return {
-        order: idx + 1,
-        approverType: step.approverType,
-        approverRole: step.approverRole,
-        approverId,
-        escalationTimeoutMinutes: step.escalationTimeoutMinutes,
-        status: 'Pending',
-        escalated: false,
-      };
-    })
-  );
+  const resetSteps = await requestService.resolveApprovalSteps(evaluated, user);
 
   const updated = await atomicUpdateRequest(reqDoc, expectedVersion, {
     status: 'Pending',
@@ -239,17 +246,21 @@ async function cancelApprovedLeave(requestId, ownerId, expectedVersion) {
     throw new ApiError(403, 'FORBIDDEN', 'Only the request owner can cancel it');
   }
   if (reqDoc.type !== 'Leave' || reqDoc.status !== 'Approved') {
-    throw new ApiError(400, 'INVALID_STATUS_TRANSITION', 'Only approved leave requests can be cancelled');
+    throw new ApiError(409, 'INVALID_STATUS_TRANSITION', 'Only approved leave requests can be cancelled');
   }
   if (new Date() >= new Date(reqDoc.startDate)) {
-    throw new ApiError(400, 'LEAVE_ALREADY_STARTED', 'Cannot cancel leave on or after its start date');
+    throw new ApiError(409, 'LEAVE_ALREADY_STARTED', 'Cannot cancel leave on or after its start date');
   }
 
-  const updated = await atomicUpdateRequest(reqDoc, expectedVersion, {
-    status: 'Cancelled',
-  });
-
   await User.findByIdAndUpdate(ownerId, { $inc: { leaveBalance: reqDoc.days } });
+
+  let updated;
+  try {
+    updated = await atomicUpdateRequest(reqDoc, expectedVersion, { status: 'Cancelled' });
+  } catch (err) {
+    await User.findByIdAndUpdate(ownerId, { $inc: { leaveBalance: -reqDoc.days } });
+    throw err;
+  }
 
   await AuditEntry.create({
     entityType: 'Request',
@@ -261,10 +272,37 @@ async function cancelApprovedLeave(requestId, ownerId, expectedVersion) {
   return requestService.mapRequest(updated);
 }
 
+async function withdrawRequest(requestId, ownerId, expectedVersion) {
+  const reqDoc = await Request.findById(requestId);
+  if (!reqDoc) throw new ApiError(404, 'REQUEST_NOT_FOUND', 'Request not found');
+  if (String(reqDoc.ownerId) !== String(ownerId)) {
+    throw new ApiError(403, 'FORBIDDEN', 'Only the request owner can withdraw it');
+  }
+  if (!['Pending', 'Sent Back'].includes(reqDoc.status)) {
+    throw new ApiError(
+      409,
+      'INVALID_STATUS_TRANSITION',
+      `Cannot withdraw a request with status ${reqDoc.status}`
+    );
+  }
+
+  const updated = await atomicUpdateRequest(reqDoc, expectedVersion, { status: 'Withdrawn' });
+
+  await AuditEntry.create({
+    entityType: 'Request',
+    entityId: reqDoc._id,
+    action: 'Withdrawn',
+    actorId: ownerId,
+  });
+
+  return requestService.mapRequest(updated);
+}
+
 module.exports = {
   approveRequest,
   rejectOrSendBack,
   resubmitRequest,
   cancelApprovedLeave,
+  withdrawRequest,
   resolveApproverAuthority,
 };

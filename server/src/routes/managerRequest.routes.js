@@ -44,7 +44,7 @@ router.get('/', authenticate, managerRequestController.listManagerRequests);
 
 /**
  * @swagger
- * /manager-change-requests/{id}/decide:
+ * /manager-change-requests/{id}/decision:
  *   post:
  *     summary: Approve or reject a manager-change request (Admin only)
  *     tags: [ManagerRequests]
@@ -60,7 +60,7 @@ router.get('/', authenticate, managerRequestController.listManagerRequests);
  *         description: Decision recorded
  */
 router.post(
-  '/:id/decide',
+  '/:id/decision',
   authenticate,
   authorize('Admin'),
   validate(decideManagerRequestValidator),

@@ -23,10 +23,12 @@ async function listUsers({
   page = 1,
   limit = 10,
   search,
+  role,
   sortBy = 'createdAt',
   sortOrder = 'desc',
 }) {
   const filter = {};
+  if (role) filter.role = role;
   if (search) {
     filter.$or = [
       { name: { $regex: search, $options: 'i' } },
