@@ -78,25 +78,31 @@ describe('Middleware, Validation, Password & Response Utilities', () => {
     });
   });
 
-  it('hashes and verifies passwords with crypto.scrypt', async () => {
+  it('hashes and verifies passwords with bcryptjs', async () => {
     const hash = await hashPassword('Test@1234');
-    expect(hash).toContain(':');
+    expect(hash.startsWith('$2')).toBe(true);
     expect(await verifyPassword('Test@1234', hash)).toBe(true);
     expect(await verifyPassword('wrong', hash)).toBe(false);
     expect(await verifyPassword('Test@1234', 'invalid-hash')).toBe(false);
-    expect(await verifyPassword('Test@1234', 'salt:badhex')).toBe(false);
   });
 
-  it('validates edge cases in pure Express validators', () => {
-    expect(loginValidator({ email: 'bad', password: '' }).errors.length).toBe(2);
-    expect(createWorkflowValidator({ requestType: 'Bad', steps: [{ order: 0, approverType: 'Bad', approverRole: 'Bad', escalationTimeoutMinutes: 0, condition: { field: 'bad' } }] }).errors.length).toBeGreaterThan(3);
-    expect(createRequestValidator({ type: 'Leave', reason: 'ok', version: -1 }).errors.length).toBeGreaterThan(1);
-    expect(updateUserValidator({ role: 'Super', managerId: 123, leaveBalance: -1 }).errors).toHaveLength(3);
-    expect(createManagerRequestValidator({ requestedManagerId: '', reason: 'x' }).errors).toHaveLength(2);
-    expect(versionBodyValidator({ version: -1 }).errors).toHaveLength(1);
-    expect(requestActionValidator({ action: 'invalid', version: -1 }).errors).toHaveLength(2);
-    expect(requestActionValidator({ action: 'send_back', comment: 'Fix', version: 1 }).data.action).toBe('send-back');
-    expect(createDelegationValidator({ delegateId: '', startDate: '', endDate: '' }).errors).toHaveLength(3);
-    expect(createDelegationValidator({ delegateId: 'u1', startDate: '2026-12-25', endDate: '2026-12-20' }).errors).toHaveLength(1);
+  it('validates edge cases with Zod schemas', () => {
+    expect(loginValidator.safeParse({ email: 'bad', password: '' }).success).toBe(false);
+    expect(
+      createWorkflowValidator.safeParse({
+        requestType: 'Bad',
+        steps: [{ order: 0, approverType: 'Bad', approverRole: 'Bad', escalationTimeoutMinutes: 0 }],
+      }).success
+    ).toBe(false);
+    expect(createRequestValidator.safeParse({ type: 'Leave', reason: 'ok', version: -1 }).success).toBe(false);
+    expect(updateUserValidator.safeParse({ role: 'Super', managerId: 123, leaveBalance: -1 }).success).toBe(false);
+    expect(createManagerRequestValidator.safeParse({ requestedManagerId: '', reason: 'x' }).success).toBe(false);
+    expect(versionBodyValidator.safeParse({ version: -1 }).success).toBe(false);
+    expect(requestActionValidator.safeParse({ action: 'invalid', version: -1 }).success).toBe(false);
+    expect(requestActionValidator.parse({ action: 'send_back', comment: 'Fix', version: 1 }).action).toBe('send-back');
+    expect(createDelegationValidator.safeParse({ delegateId: '', startDate: '', endDate: '' }).success).toBe(false);
+    expect(
+      createDelegationValidator.safeParse({ delegateId: 'u1', startDate: '2026-12-25', endDate: '2026-12-20' }).success
+    ).toBe(false);
   });
 });

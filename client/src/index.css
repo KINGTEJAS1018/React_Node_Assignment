@@ -708,3 +708,29 @@ a:hover {
     display: none;
   }
 }
+
+.req-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+
+.req-icon-leave {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.req-icon-wfh {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.req-icon-expense {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
