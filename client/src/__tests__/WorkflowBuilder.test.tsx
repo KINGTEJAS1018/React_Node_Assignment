@@ -40,7 +40,7 @@ describe('WorkflowBuilder', () => {
     const { onSave } = setup([]);
     expect(screen.getByText('Leave Workflow')).toBeInTheDocument();
     expect(screen.getByText('Step 1')).toBeInTheDocument();
-    expect(screen.getByLabelText('Timeout (minutes)')).toHaveValue(720);
+    expect(screen.getByLabelText('Timeout (minutes)')).toHaveValue(12);
     expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Save Workflow' }));
     expect(onSave).toHaveBeenCalledWith([
@@ -95,6 +95,7 @@ describe('WorkflowBuilder', () => {
 
   it('edits timeout and rejects values below 1 minute', () => {
     const { onSave } = setup([managerStep]);
+    fireEvent.change(screen.getByLabelText('Entry Unit'), { target: { value: 'minutes' } });
     change('Timeout (minutes)', '90');
     expect(screen.getByLabelText('Timeout (minutes)')).toHaveValue(90);
     change('Timeout (minutes)', '');
@@ -104,6 +105,23 @@ describe('WorkflowBuilder', () => {
     expect(screen.getByRole('button', { name: 'Save Workflow' })).toBeDisabled();
     fireEvent.submit(screen.getByRole('button', { name: 'Save Workflow' }).closest('form')!);
     expect(onSave).not.toHaveBeenCalled();
+    change('Timeout (minutes)', '1.5');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Escalation timeout must be at least 1 minute.'
+    );
+    expect(screen.getByRole('button', { name: 'Save Workflow' })).toBeDisabled();
+  });
+
+  it('displays existing whole-hour values and converts edited hours to API minutes', () => {
+    const { onSave } = setup([managerStep]);
+    expect(screen.getByLabelText('Timeout (minutes)')).toHaveValue(1);
+    change('Timeout (minutes)', '1.5');
+    fireEvent.click(screen.getByRole('button', { name: 'Save Workflow' }));
+    expect(onSave).toHaveBeenCalledWith([
+      expect.objectContaining({ escalationTimeoutMinutes: 90 }),
+    ]);
+    fireEvent.change(screen.getByLabelText('Entry Unit'), { target: { value: 'minutes' } });
+    expect(screen.getByLabelText('Timeout (minutes)')).toHaveValue(90);
   });
 
   it('edits conditions: field, operator, value and clearing', () => {
@@ -142,18 +160,42 @@ describe('WorkflowBuilder', () => {
     ]);
   });
 
+
+  it('maps delegation server errors and keeps entered values after failure', async () => {
+    const onSubmit = jest.fn().mockRejectedValue({
+      data: { error: { details: [{ field: 'endDate', message: 'Date range rejected' }] } },
+    });
+    render(
+      <DelegationForm candidates={[{ id: 'c1', name: 'Cal', email: 'c@x.co', role: 'Manager' }]} isSubmitting={false} onSubmit={onSubmit} />
+    );
+    change('Delegate To', 'c1');
+    change('Start Date', '2026-05-10');
+    change('End Date', '2026-05-12');
+    fireEvent.click(screen.getByRole('button', { name: 'Delegate Authority' }));
+    expect(await screen.findByText('Date range rejected')).toBeInTheDocument();
+    expect(screen.getByLabelText('Delegate To')).toHaveValue('c1');
+    expect(screen.getByLabelText('Start Date')).toHaveValue('2026-05-10');
+    expect(screen.getByLabelText('End Date')).toHaveValue('2026-05-12');
+  });
+
   it('shows saving state', () => {
     setup(initial, true);
     expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled();
   });
 
-  it('shows validation error for Role step with no role on submit', () => {
+  it('clears stale role validation when the user edits a step', () => {
     const { onSave } = setup([{ ...hrStep, approverRole: null }]);
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Please select a role for each Role-based step.'
     );
     fireEvent.submit(screen.getByRole('button', { name: 'Save Workflow' }).closest('form')!);
     expect(onSave).not.toHaveBeenCalled();
+    change('Role', 'Admin');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Workflow' }));
+    expect(onSave).toHaveBeenCalledWith([
+      expect.objectContaining({ approverType: 'Role', approverRole: 'Admin' }),
+    ]);
   });
 
   it('resets steps when initialSteps change', () => {

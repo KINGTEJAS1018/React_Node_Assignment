@@ -5,6 +5,9 @@ import {
   useListAllRequestsQuery,
   useListAuditEntriesQuery,
 } from '../features/audit/auditApi';
+import { useListUsersQuery } from '../features/users/usersApi';
+
+jest.mock('../features/users/usersApi', () => ({ useListUsersQuery: jest.fn() }));
 
 jest.mock('../features/audit/auditApi', () => ({
   useListAllRequestsQuery: jest.fn(),
@@ -12,6 +15,9 @@ jest.mock('../features/audit/auditApi', () => ({
 }));
 
 describe('AuditExplorerPage', () => {
+  beforeEach(() => {
+    (useListUsersQuery as jest.Mock).mockReturnValue({ data: { items: [{ id: 'u1', name: 'Alex Smith' }] } });
+  });
   it('renders all requests and audit entries with filters', () => {
     (useListAllRequestsQuery as jest.Mock).mockReturnValue({
       isLoading: false,
@@ -145,6 +151,22 @@ describe('AuditExplorerPage', () => {
     expect(refetchAudit).toHaveBeenCalled();
   });
 
+  it('handles audit-only loading and error states', () => {
+    const retryRequests = jest.fn();
+    (useListAllRequestsQuery as jest.Mock).mockReturnValue({ isLoading: false, refetch: retryRequests });
+    (useListAuditEntriesQuery as jest.Mock).mockReturnValue({ isLoading: true });
+    const { rerender } = render(<MemoryRouter><AuditExplorerPage /></MemoryRouter>);
+    expect(screen.queryByText('All Requests & Audit Explorer')).not.toBeInTheDocument();
+
+    const retry = jest.fn();
+    (useListAuditEntriesQuery as jest.Mock).mockReturnValue({ isError: true, refetch: retry });
+    rerender(<MemoryRouter><AuditExplorerPage /></MemoryRouter>);
+    expect(screen.getByText('Failed to load audit data.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(retry).toHaveBeenCalled();
+    expect(retryRequests).toHaveBeenCalled();
+  });
+
   it('shows empty states when no data', () => {
     setup(undefined, { items: [] });
     expect(screen.getByText('No matching requests')).toBeInTheDocument();
@@ -154,7 +176,7 @@ describe('AuditExplorerPage', () => {
   it('renders expense, default-days and non-request audit rows', () => {
     setup(pageOf([expense, leaveNoDays]), pageOf([auditRow]));
     expect(screen.getByText('Travel — ₹500')).toBeInTheDocument();
-    expect(screen.getByText('1 day(s) — Rest')).toBeInTheDocument();
+    expect(screen.getByText('— — Rest')).toBeInTheDocument();
     expect(screen.getAllByRole('cell', { name: 'Employee' })).toHaveLength(2);
     expect(screen.getByText('Sam (on behalf of Boss)')).toBeInTheDocument();
     expect(screen.getByText('Delegation')).toBeInTheDocument();
@@ -171,6 +193,7 @@ describe('AuditExplorerPage', () => {
       });
       fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-01-01' } });
       fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-02-01' } });
+      fireEvent.change(screen.getByLabelText('Filter all requests by employee'), { target: { value: 'u1' } });
       fireEvent.change(screen.getByPlaceholderText('Search reason...'), {
         target: { value: 'trip' },
       });
@@ -182,6 +205,7 @@ describe('AuditExplorerPage', () => {
           type: 'Leave',
           startDate: '2026-01-01',
           endDate: '2026-02-01',
+          employeeId: 'u1',
           search: 'trip',
           page: 1,
         })
@@ -197,10 +221,18 @@ describe('AuditExplorerPage', () => {
         expect.objectContaining({ page: 3 })
       );
 
-      fireEvent.change(screen.getByPlaceholderText('Filter visible...'), {
+      fireEvent.change(screen.getByPlaceholderText('Search audit comments...'), {
         target: { value: 'x' },
       });
-      expect(screen.getByPlaceholderText('Filter visible...')).toHaveValue('x');
+      act(() => { jest.advanceTimersByTime(300); });
+      expect(useListAuditEntriesQuery).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: 'x', page: 1 })
+      );
+      fireEvent.change(screen.getAllByLabelText('Sort by')[1], { target: { value: 'action' } });
+      expect(useListAuditEntriesQuery).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sortBy: 'action', page: 1 })
+      );
+      expect(screen.getByPlaceholderText('Search audit comments...')).toHaveValue('x');
 
       const resets = screen.getAllByRole('button', { name: 'Reset' });
       fireEvent.click(resets[0]);
@@ -208,7 +240,7 @@ describe('AuditExplorerPage', () => {
         expect.objectContaining({ type: undefined, startDate: undefined, page: 1 })
       );
       fireEvent.click(resets[1]);
-      expect(screen.getByPlaceholderText('Filter visible...')).toHaveValue('');
+      expect(screen.getByPlaceholderText('Search audit comments...')).toHaveValue('');
     } finally {
       jest.useRealTimers();
     }

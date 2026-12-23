@@ -5,6 +5,7 @@ import {
   validatePassword,
   validateConfirmPassword,
   validateReason,
+  mapServerFieldErrors,
 } from '../utils/validation';
 
 describe('validation utils', () => {
@@ -35,5 +36,18 @@ describe('validation utils', () => {
   it('validateReason', () => {
     expect(validateReason(' ab ')).toBe(M.REASON_MIN);
     expect(validateReason('abc')).toBeUndefined();
+  });
+
+  it('maps only known server field errors and tolerates malformed responses', () => {
+    expect(mapServerFieldErrors(
+      { data: { error: { details: [
+        { field: 'reason', message: 'Invalid reason' },
+        { field: 'other', message: 'Ignore me' },
+        { field: 'startDate', message: 4 },
+      ] } } },
+      ['reason', 'startDate'] as const
+    )).toEqual({ reason: 'Invalid reason' });
+    expect(mapServerFieldErrors({ data: { error: { details: null } } }, ['reason'] as const)).toEqual({});
+    expect(mapServerFieldErrors(null, ['reason'] as const)).toEqual({});
   });
 });

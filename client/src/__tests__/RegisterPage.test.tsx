@@ -195,6 +195,52 @@ describe('RegisterPage', () => {
     expect(screen.queryByText('Email is already registered')).not.toBeInTheDocument();
   });
 
+
+  it('ignores stale email availability responses after the address changes', async () => {
+    let resolveOld: ((result: { available: boolean }) => void) | undefined;
+    let resolveCurrent: ((result: { available: boolean }) => void) | undefined;
+    const oldRequest = {
+      unwrap: () => new Promise<{ available: boolean }>((resolve) => { resolveOld = resolve; }),
+      abort: jest.fn(),
+    };
+    const currentRequest = {
+      unwrap: () => new Promise<{ available: boolean }>((resolve) => { resolveCurrent = resolve; }),
+      abort: jest.fn(),
+    };
+    const checkFn = jest.fn().mockReturnValueOnce(oldRequest).mockReturnValueOnce(currentRequest);
+    (useRegisterMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }]);
+    (useLazyCheckEmailQuery as jest.Mock).mockReturnValue([checkFn, { isFetching: false }]);
+    renderRegister();
+    fillValid();
+    const email = screen.getByLabelText(/email/i);
+    fireEvent.change(email, { target: { value: 'old@example.com' } });
+    fireEvent.blur(email);
+    fireEvent.change(email, { target: { value: 'current@example.com' } });
+    expect(oldRequest.abort).toHaveBeenCalled();
+    fireEvent.blur(email);
+
+    resolveCurrent?.({ available: false });
+    expect(await screen.findByText('Email is already registered')).toBeInTheDocument();
+    resolveOld?.({ available: true });
+    await waitFor(() => expect(checkFn).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('Email is already registered')).toBeInTheDocument();
+    expect(screen.getByLabelText(/email/i)).toHaveValue('current@example.com');
+  });
+
+  it('aborts an availability request when registration unmounts', () => {
+    const request = { unwrap: () => new Promise<{ available: boolean }>(() => {}), abort: jest.fn() };
+    (useRegisterMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }]);
+    (useLazyCheckEmailQuery as jest.Mock).mockReturnValue([
+      jest.fn().mockReturnValue(request),
+      { isFetching: false },
+    ]);
+    const { unmount } = renderRegister();
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'person@example.com' } });
+    fireEvent.blur(screen.getByLabelText(/email/i));
+    unmount();
+    expect(request.abort).toHaveBeenCalled();
+  });
+
   it('does not submit when the form is invalid', () => {
     const registerFn = jest.fn();
     (useRegisterMutation as jest.Mock).mockReturnValue([registerFn, { isLoading: false }]);

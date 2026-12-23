@@ -35,6 +35,7 @@ describe('NotificationBell', () => {
 
     render(<NotificationBell />);
 
+    expect(useListNotificationsQuery).toHaveBeenCalledWith(undefined, { pollingInterval: 30000 });
     expect(screen.getByText('1')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
     expect(screen.getByText('Request Approved')).toBeInTheDocument();
@@ -58,6 +59,27 @@ describe('NotificationBell', () => {
     expect(screen.queryByRole('button', { name: 'Mark all read' })).toBeNull();
     fireEvent.click(bell);
     expect(screen.queryByText('No notifications.')).toBeNull();
+  });
+
+  it('shows loading and retryable errors without discarding an existing badge', () => {
+    (useListNotificationsQuery as jest.Mock).mockReturnValue({ isLoading: true });
+    (useMarkNotificationReadMutation as jest.Mock).mockReturnValue([jest.fn()]);
+    (useMarkAllNotificationsReadMutation as jest.Mock).mockReturnValue([jest.fn()]);
+    const { rerender } = render(<NotificationBell />);
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Loading notifications');
+
+    const refetch = jest.fn();
+    (useListNotificationsQuery as jest.Mock).mockReturnValue({
+      data: { unreadCount: 2, items: [] },
+      isError: true,
+      refetch,
+    });
+    rerender(<NotificationBell />);
+    expect(screen.getByText('2')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load notifications');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalled();
   });
 
   it('hides mark-read for read items and shows at most six', () => {

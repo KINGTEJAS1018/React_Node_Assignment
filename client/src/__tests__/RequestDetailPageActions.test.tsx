@@ -211,20 +211,20 @@ describe('RequestDetailPage actions and states', () => {
     expect(fns.sendBack).toHaveBeenCalledWith({ id: 'r1', comment: 'Fix', version: 3 });
   });
 
-  it('keeps modal open and shows conflict when reject returns 409; refresh clears it', async () => {
-    fns.reject = failing({ status: 409 });
+  it('keeps modal open and shows server conflict message when reject returns 409', async () => {
+    fns.reject = failing({ status: 409, data: { error: { message: 'Request is no longer actionable' } } });
     wire();
     detail({}, { canReject: true });
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
     fireEvent.change(screen.getByLabelText('Comment (required)'), { target: { value: 'No' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    expect(await screen.findByText(/updated by another user/)).toBeInTheDocument();
+    expect(await screen.findByText('Request is no longer actionable')).toBeInTheDocument();
     expect(refetch).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText('Comment (required)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Comment (required)')).toHaveValue('No');
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(screen.queryByText(/updated by another user/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Request is no longer actionable')).not.toBeInTheDocument();
     expect(refetch).toHaveBeenCalledTimes(2);
   });
 
@@ -270,9 +270,14 @@ describe('RequestDetailPage actions and states', () => {
     expect(screen.getByLabelText('End Date')).toHaveValue('2026-12-27');
     expect(screen.queryByLabelText('Amount')).not.toBeInTheDocument();
 
+    fireEvent.change(screen.getByLabelText('Leave Type'), { target: { value: 'Annual' } });
+    fireEvent.blur(screen.getByLabelText('Leave Type'));
     fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2026-12-26' } });
+    fireEvent.blur(screen.getByLabelText('Start Date'));
     fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2026-12-28' } });
+    fireEvent.blur(screen.getByLabelText('End Date'));
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: '  New reason ' } });
+    fireEvent.blur(screen.getByLabelText('Reason'));
     fireEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
 
     await waitFor(() => expect(toasts(store)).toContain('Request resubmitted'));
@@ -281,11 +286,10 @@ describe('RequestDetailPage actions and states', () => {
       version: 3,
       payload: expect.objectContaining({
         type: 'Leave',
-        leaveType: 'Casual',
+        leaveType: 'Annual',
         startDate: '2026-12-26',
         endDate: '2026-12-28',
         reason: 'New reason',
-        amount: undefined,
       }),
     });
     expect(screen.queryByText('Edit & Resubmit Request')).not.toBeInTheDocument();
@@ -310,19 +314,94 @@ describe('RequestDetailPage actions and states', () => {
     fireEvent.click(screen.getByRole('button', { name: /Edit & Resubmit/i }));
     expect(screen.queryByLabelText('Start Date')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Amount')).toHaveValue(400);
+    fireEvent.change(screen.getByLabelText('Expense Date'), { target: { value: '2026-12-11' } });
+    fireEvent.blur(screen.getByLabelText('Expense Date'));
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'Meals' } });
+    fireEvent.blur(screen.getByLabelText('Category'));
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '450' } });
+    fireEvent.blur(screen.getByLabelText('Amount'));
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Business travel' } });
+    fireEvent.blur(screen.getByLabelText('Reason'));
     fireEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
     await waitFor(() => expect(fns.resubmit).toHaveBeenCalled());
     expect(fns.resubmit.mock.calls[0][0].payload).toEqual(
       expect.objectContaining({
+        type: 'Expense Claim',
         amount: 450,
-        expenseDate: '2026-12-10',
-        category: 'Travel',
-        leaveType: undefined,
-        startDate: undefined,
-        endDate: undefined,
+        expenseDate: '2026-12-11',
+        category: 'Meals',
+        reason: 'Business travel',
       })
     );
+  });
+
+
+
+
+  it('resubmits edited Work From Home fields with the required type and version', async () => {
+    detail(
+      {
+        type: 'Work From Home',
+        status: 'Sent Back',
+        leaveType: null,
+        startDate: '2026-12-25T00:00:00.000Z',
+        endDate: '2026-12-27T00:00:00.000Z',
+        expenseDate: null,
+        category: null,
+        amount: null,
+      },
+      { canResubmit: true }
+    );
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Edit & Resubmit/i }));
+    fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2026-12-26' } });
+    fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2026-12-28' } });
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Home repair' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
+    await waitFor(() => expect(fns.resubmit).toHaveBeenCalled());
+    expect(fns.resubmit).toHaveBeenCalledWith({
+      id: 'r1',
+      version: 3,
+      payload: {
+        type: 'Work From Home',
+        startDate: '2026-12-26',
+        endDate: '2026-12-28',
+        reason: 'Home repair',
+      },
+    });
+  });
+
+  it('validates required resubmit fields inline and blocks invalid submissions', () => {
+    detail({ status: 'Sent Back', startDate: null, endDate: null, reason: 'x' }, { canResubmit: true });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Edit & Resubmit/i }));
+    const submit = screen.getByRole('button', { name: 'Resubmit' });
+    expect(submit).toBeDisabled();
+    fireEvent.blur(screen.getByLabelText('Start Date'));
+    expect(screen.getByText('Start date is required')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2026-12-28' } });
+    fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2026-12-26' } });
+    fireEvent.blur(screen.getByLabelText('End Date'));
+    expect(screen.getByText('End date cannot be before start date')).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+    fireEvent.submit(submit.closest('form')!);
+    expect(fns.resubmit).not.toHaveBeenCalled();
+  });
+
+  it('keeps resubmit values and displays server validation field errors', async () => {
+    fns.resubmit = failing({
+      status: 400,
+      data: { error: { details: [{ field: 'reason', message: 'Reason needs more detail' }] } },
+    });
+    wire();
+    detail({ status: 'Sent Back' }, { canResubmit: true });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Edit & Resubmit/i }));
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Updated reason' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
+    expect(await screen.findByText('Reason needs more detail')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reason')).toHaveValue('Updated reason');
+    expect(screen.getByText('Edit & Resubmit Request')).toBeInTheDocument();
   });
 
   it('keeps the resubmit form open on 409 and can be cancelled', async () => {
@@ -332,6 +411,8 @@ describe('RequestDetailPage actions and states', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: /Edit & Resubmit/i }));
     expect(screen.getByLabelText('Start Date')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2026-12-26' } });
+    fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2026-12-28' } });
     fireEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
     expect(await screen.findByText(/updated by another user/)).toBeInTheDocument();
     expect(screen.getByText('Edit & Resubmit Request')).toBeInTheDocument();

@@ -132,12 +132,14 @@ describe('RequestDetailPage, AuditTimeline, CommentModal & ConflictNotice', () =
       target: { value: 'Missing info' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(screen.queryByLabelText('Comment (required)')).not.toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: 'Send Back' }));
     fireEvent.change(screen.getByLabelText('Comment (required)'), {
       target: { value: 'Please update' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(screen.queryByLabelText('Comment (required)')).not.toBeInTheDocument());
   });
 
   it('supports Sent Back edit-and-resubmit and Cancel Leave for owner', async () => {
@@ -180,12 +182,14 @@ describe('RequestDetailPage, AuditTimeline, CommentModal & ConflictNotice', () =
       target: { value: 'Updated holiday trip' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
+    await waitFor(() => expect(screen.queryByText('Edit & Resubmit Request')).not.toBeInTheDocument());
     expect(resubmitFn).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel Leave' }));
-    expect(cancelFn).toHaveBeenCalled();
+    await waitFor(() => expect(cancelFn).toHaveBeenCalled());
 
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw Request' }));
+    await waitFor(() => expect(store.getState().ui.toasts.length).toBeGreaterThan(0));
   });
 
   it('shows read-only message when user has no permitted actions', () => {

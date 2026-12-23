@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
@@ -93,7 +93,7 @@ describe('RequestsPage', () => {
     expect(screen.getByText('16 days')).toBeInTheDocument();
   });
 
-  it('adapts RequestForm fields and renders MyRequests list with Withdraw', () => {
+  it('adapts RequestForm fields and renders MyRequests list with Withdraw', async () => {
     (useGetMyRequestsQuery as jest.Mock).mockReturnValue({
       isLoading: false,
       data: {
@@ -155,6 +155,7 @@ describe('RequestsPage', () => {
     fireEvent.change(screen.getByLabelText('Reason / Details'), { target: { value: 'Short leave' } });
     fireEvent.blur(screen.getByLabelText('Reason / Details'));
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
+    await waitFor(() => expect(screen.getByLabelText('Reason / Details')).toHaveValue(''));
 
     fireEvent.change(screen.getByLabelText('Request Type'), {
       target: { value: 'Expense Claim' },
@@ -178,6 +179,7 @@ describe('RequestsPage', () => {
       target: { value: 'Client visit cab' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
+    await waitFor(() => expect(screen.getByLabelText('Reason / Details')).toHaveValue(''));
 
     expect(screen.getByRole('button', { name: 'Submit Manager Request' })).toBeDisabled();
     fireEvent.blur(screen.getByLabelText('Select Manager'));
@@ -190,5 +192,6 @@ describe('RequestsPage', () => {
       target: { value: 'Moving to Priya team' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Manager Request' }));
+    await waitFor(() => expect(screen.getByLabelText('Reason')).toHaveValue(''));
   });
 });

@@ -55,6 +55,7 @@ describe('NavBar', () => {
     renderNav(null);
     expect(navLabels()).toEqual(['Health']);
     expect(screen.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Login' }).closest('.navbar-auth-links')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Register' })).toHaveAttribute('href', '/register');
     expect(screen.queryByRole('button', { name: 'Logout' })).toBeNull();
     expect(screen.queryByTestId('bell')).toBeNull();
@@ -83,6 +84,9 @@ describe('NavBar', () => {
     renderNav(null);
     const toggle = screen.getByRole('button', { name: 'Toggle navigation' });
     fireEvent.click(toggle);
+    expect(screen.getByRole('link', { name: 'Login' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Register' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Login' }).closest('.navbar-right')).toHaveClass('navbar-links-open');
     fireEvent.click(screen.getByRole('link', { name: 'Login' }));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);

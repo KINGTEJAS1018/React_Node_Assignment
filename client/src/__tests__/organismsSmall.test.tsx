@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CommentModal } from '../components/organisms/CommentModal';
 import { DelegationList } from '../components/organisms/DelegationList';
@@ -29,7 +29,7 @@ describe('CommentModal', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('disables confirm until a comment is entered, then confirms trimmed text', () => {
+  it('disables confirm until a comment is entered, then confirms trimmed text', async () => {
     const { onConfirm } = setup();
     const confirm = screen.getByRole('button', { name: 'Confirm' });
     expect(confirm).toBeDisabled();
@@ -39,7 +39,19 @@ describe('CommentModal', () => {
     expect(confirm).toBeEnabled();
     fireEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledWith('too long');
-    expect(screen.getByLabelText('Comment (required)')).toHaveValue('');
+    await waitFor(() => expect(screen.getByLabelText('Comment (required)')).toHaveValue(''));
+  });
+
+  it('keeps the comment and displays a server field error when confirmation fails', async () => {
+    const onConfirm = jest.fn().mockRejectedValue({
+      data: { error: { details: [{ field: 'comment', message: 'Comment rejected' }] } },
+    });
+    setup({ onConfirm });
+    const box = screen.getByLabelText('Comment (required)');
+    fireEvent.change(box, { target: { value: 'Please reconsider' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText('Comment rejected')).toBeInTheDocument();
+    expect(box).toHaveValue('Please reconsider');
   });
 
   it('shows required error on blur and clears it on typing', () => {
@@ -153,7 +165,7 @@ describe('RecentRequestsList', () => {
       } as RequestItem,
     ]);
     expect(screen.getByText('2 day(s) — Trip')).toBeInTheDocument();
-    expect(screen.getByText('1 day(s) — Rest')).toBeInTheDocument();
+    expect(screen.getByText('— — Rest')).toBeInTheDocument();
     expect(screen.getByText('Employee')).toBeInTheDocument();
     expect(screen.getByText('Travel — ₹500')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /#7 Leave/ })).toHaveAttribute('href', '/requests/r1');

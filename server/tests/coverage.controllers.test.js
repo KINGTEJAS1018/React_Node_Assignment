@@ -1,0 +1,66 @@
+const auditController = require('../src/controllers/audit.controller');
+const authController = require('../src/controllers/auth.controller');
+const dashboardController = require('../src/controllers/dashboard.controller');
+const delegationController = require('../src/controllers/delegation.controller');
+const managerController = require('../src/controllers/managerRequest.controller');
+const notificationController = require('../src/controllers/notification.controller');
+const requestController = require('../src/controllers/request.controller');
+const userController = require('../src/controllers/user.controller');
+const workflowController = require('../src/controllers/workflow.controller');
+const auditService = require('../src/services/audit.service');
+const authService = require('../src/services/auth.service');
+const dashboardService = require('../src/services/dashboard.service');
+const delegationService = require('../src/services/delegation.service');
+const managerService = require('../src/services/managerRequest.service');
+const notificationService = require('../src/services/notification.service');
+const requestService = require('../src/services/request.service');
+const lifecycleService = require('../src/services/lifecycle.service');
+const userService = require('../src/services/user.service');
+const workflowService = require('../src/services/workflow.service');
+
+const req = { user: { id: 'user', role: 'Employee' }, query: {}, body: {}, params: { id: 'id' } };
+async function forwardsError(controller, service, method, call = req) {
+  const failure = new Error(`${method} failed`);
+  const spy = jest.spyOn(service, method).mockRejectedValue(failure);
+  const next = jest.fn();
+  await controller(call, {}, next);
+  expect(next).toHaveBeenCalledWith(failure);
+  spy.mockRestore();
+}
+
+test('controllers forward service failures through their Express next handlers', async () => {
+  await forwardsError(auditController.listAuditEntries, auditService, 'listAuditEntries');
+  await forwardsError(auditController.listAllRequests, auditService, 'listAllRequests');
+  await forwardsError(authController.register, authService, 'register');
+  await forwardsError(authController.login, authService, 'login');
+  await forwardsError(authController.getMe, authService, 'getMe');
+  await forwardsError(authController.checkEmail, authService, 'checkEmailAvailable');
+  await forwardsError(dashboardController.getDashboard, dashboardService, 'getDashboardData');
+  await forwardsError(delegationController.createDelegation, delegationService, 'createDelegation');
+  await forwardsError(delegationController.listMyDelegations, delegationService, 'listMyDelegations');
+  await forwardsError(delegationController.revokeDelegation, delegationService, 'revokeDelegation');
+  await forwardsError(managerController.createManagerRequest, managerService, 'createManagerRequest');
+  await forwardsError(managerController.listManagerRequests, managerService, 'getMyManagerRequests');
+  await forwardsError(managerController.decideManagerRequest, managerService, 'decideManagerRequest');
+  await forwardsError(notificationController.listMyNotifications, notificationService, 'listMyNotifications');
+  await forwardsError(notificationController.markAsRead, notificationService, 'markAsRead');
+  await forwardsError(notificationController.markAllAsRead, notificationService, 'markAllAsRead');
+  await forwardsError(requestController.createRequest, requestService, 'createRequest');
+  await forwardsError(requestController.getMyRequests, requestService, 'getMyRequests');
+  await forwardsError(requestController.getLeaveBalance, requestService, 'getLeaveBalanceSummary');
+  await forwardsError(requestController.getRequestById, requestService, 'getRequestById');
+  await forwardsError(requestController.getRequestHistory, requestService, 'getRequestById');
+  await forwardsError(requestController.withdrawRequest, lifecycleService, 'withdrawRequest');
+  await forwardsError(requestController.getInbox, requestService, 'getInboxRequests');
+  await forwardsError(requestController.performAction, lifecycleService, 'approveRequest', { ...req, body: { action: 'approve' } });
+  await forwardsError(requestController.resubmitRequest, lifecycleService, 'resubmitRequest');
+  await forwardsError(requestController.cancelRequest, lifecycleService, 'cancelApprovedLeave');
+  await forwardsError(userController.listUsers, userService, 'listUsers');
+  await forwardsError(userController.listManagers, userService, 'listManagers');
+  await forwardsError(userController.listDelegates, userService, 'listDelegateCandidates');
+  await forwardsError(userController.updateUser, userService, 'updateUser');
+  await forwardsError(workflowController.listWorkflows, workflowService, 'listWorkflows');
+  await forwardsError(workflowController.getWorkflow, workflowService, 'getWorkflowByIdOrType');
+  await forwardsError(workflowController.createWorkflow, workflowService, 'upsertWorkflow');
+  await forwardsError(workflowController.upsertWorkflow, workflowService, 'updateWorkflowByIdOrType');
+});

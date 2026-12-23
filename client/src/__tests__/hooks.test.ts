@@ -63,6 +63,18 @@ describe('Custom hooks', () => {
     expect(result.current.limit).toBe(10);
   });
 
+  it('useFilters starts fresh after unmount and remount', () => {
+    const { result, unmount } = renderHook(() => useFilters({ status: '' }));
+    act(() => {
+      result.current.setSearch('stale');
+      result.current.updateFilter('status', 'Pending');
+    });
+    unmount();
+    const remounted = renderHook(() => useFilters({ status: '' }));
+    expect(remounted.result.current.search).toBe('');
+    expect(remounted.result.current.filters).toEqual({ status: '' });
+  });
+
   it('useFilters updates, debounces search and resets', () => {
     jest.useFakeTimers();
     const initial = { status: '', type: '' };

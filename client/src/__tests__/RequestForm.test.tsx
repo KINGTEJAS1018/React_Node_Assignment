@@ -160,6 +160,7 @@ describe('RequestForm', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+
   it('shows submitting state', () => {
     setup({ isSubmitting: true });
     expect(screen.getByRole('button', { name: 'Submitting...' })).toBeDisabled();
@@ -223,6 +224,20 @@ describe('ManagerRequestForm', () => {
     );
     await waitFor(() => expect(screen.getByLabelText('Reason')).toHaveValue(''));
     expect(screen.getByLabelText('Select Manager')).toHaveValue('');
+  });
+
+
+  it('maps manager-request field errors and preserves entered values', async () => {
+    const onSubmit = jest.fn().mockRejectedValue({
+      data: { error: { details: [{ field: 'reason', message: 'Manager reason rejected' }] } },
+    });
+    setup({ onSubmit });
+    change('Select Manager', 'm1');
+    change('Reason', 'Transfer');
+    fireEvent.click(btn());
+    expect(await screen.findByText('Manager reason rejected')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reason')).toHaveValue('Transfer');
+    expect(screen.getByLabelText('Select Manager')).toHaveValue('m1');
   });
 
   it('shows submitting state', () => {

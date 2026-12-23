@@ -9,6 +9,8 @@ import { dashboardApi } from '../features/dashboard/dashboardApi';
 import { auditApi } from '../features/audit/auditApi';
 import { notificationsApi } from '../features/notifications/notificationsApi';
 import { setToken, getToken, clearToken } from '../utils/tokenHelper';
+import { waitFor } from '@testing-library/react';
+import { baseApi } from '../services/baseApi';
 
 describe('baseApi centralized token & error handling', () => {
   beforeEach(() => {
@@ -139,6 +141,44 @@ describe('baseApi centralized token & error handling', () => {
 
     await store.dispatch(authApi.endpoints.getMe.initiate(undefined, { forceRefetch: true }));
     expect(store.getState().ui.toasts.some((t) => t.message === 'Network error')).toBe(true);
+  });
+
+
+  it('refetches notifications after request lifecycle and manager decisions', async () => {
+    store.dispatch(baseApi.util.resetApiState());
+    const notificationFetches = jest.fn();
+    global.fetch = jest.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (url.includes('/notifications')) notificationFetches();
+      const data = url.includes('/notifications') ? { items: [], unreadCount: 0 } : {};
+      return new Response(JSON.stringify({ success: true, data }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as jest.Mock;
+
+    const subscription = store.dispatch(notificationsApi.endpoints.listNotifications.initiate());
+    await subscription.unwrap();
+    const decisions = [
+      requestsApi.endpoints.createRequest.initiate({ type: 'Leave', reason: 'One day' }),
+      requestsApi.endpoints.withdrawRequest.initiate('r1'),
+      requestsApi.endpoints.approveRequest.initiate({ id: 'r1', version: 1 }),
+      requestsApi.endpoints.rejectRequest.initiate({ id: 'r1', comment: 'No', version: 1 }),
+      requestsApi.endpoints.sendBackRequest.initiate({ id: 'r1', comment: 'Fix', version: 1 }),
+      requestsApi.endpoints.resubmitRequest.initiate({
+        id: 'r1', payload: { type: 'Leave', reason: 'Fixed' }, version: 2,
+      }),
+      requestsApi.endpoints.cancelRequest.initiate({ id: 'r1', version: 2 }),
+      usersApi.endpoints.decideManagerRequest.initiate({ id: 'm1', decision: 'Approved' }),
+    ];
+
+    for (let index = 0; index < decisions.length; index += 1) {
+      await store.dispatch(decisions[index]).unwrap();
+      await waitFor(() => expect(notificationFetches).toHaveBeenCalledTimes(index + 2));
+    }
+
+    subscription.unsubscribe();
+    store.dispatch(baseApi.util.resetApiState());
   });
 
   it('runs auth endpoints and unwraps their responses', async () => {

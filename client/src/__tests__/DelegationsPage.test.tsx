@@ -19,7 +19,7 @@ jest.mock('../features/delegations/delegationsApi', () => ({
 }));
 
 describe('DelegationsPage, DelegationForm & DelegationList', () => {
-  it('creates and revokes a delegation', () => {
+  it('creates and revokes a delegation', async () => {
     const createFn = jest.fn().mockReturnValue({ unwrap: jest.fn().mockResolvedValue({}) });
     const revokeFn = jest.fn().mockReturnValue({ unwrap: jest.fn().mockResolvedValue({}) });
 
@@ -87,6 +87,7 @@ describe('DelegationsPage, DelegationForm & DelegationList', () => {
     fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2026-12-20' } });
     fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2026-12-25' } });
     fireEvent.click(screen.getByRole('button', { name: 'Delegate Authority' }));
+    await waitFor(() => expect(screen.getByLabelText('Delegate To')).toHaveValue(''));
 
     expect(createFn).toHaveBeenCalledWith({
       delegateId: 'm2',
@@ -197,7 +198,7 @@ describe('DelegationsPage, DelegationForm & DelegationList', () => {
       fillForm();
       fireEvent.click(screen.getByRole('button', { name: 'Delegate Authority' }));
       await waitFor(() => expect(toasts(store)).toContain('Delegation created'));
-      await act(async () => {});
+      await waitFor(() => expect(screen.getByLabelText('Delegate To')).toHaveValue(''));
 
       fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
       await waitFor(() => expect(toasts(store)).toContain('Delegation revoked'));

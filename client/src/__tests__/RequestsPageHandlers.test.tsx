@@ -32,30 +32,39 @@ jest.mock('../features/users/usersApi', () => ({
   useCreateManagerRequestMutation: jest.fn(),
 }));
 
+let mockRequestSubmit: ((payload: unknown) => Promise<void>) | null = null;
+let mockManagerSubmit: ((payload: unknown) => Promise<void>) | null = null;
+
 jest.mock('../components/organisms/RequestForm', () => ({
   RequestForm: (props: {
     onSubmit: (p: unknown) => Promise<void>;
     onRequestManagerClick: () => void;
-  }) => (
-    <div>
-      <button onClick={() => props.onSubmit({ type: 'Leave' })}>mock-create</button>
-      <button onClick={props.onRequestManagerClick}>mock-scroll</button>
-    </div>
-  ),
+  }) => {
+    mockRequestSubmit = props.onSubmit;
+    return (
+      <div>
+        <button onClick={() => props.onSubmit({ type: 'Leave' })}>mock-create</button>
+        <button onClick={props.onRequestManagerClick}>mock-scroll</button>
+      </div>
+    );
+  },
 }));
 
 jest.mock('../components/organisms/ManagerRequestForm', () => ({
   ManagerRequestForm: (props: {
     hasPendingRequest: boolean;
     onSubmit: (p: unknown) => Promise<void>;
-  }) => (
-    <div>
-      <span>pending:{String(props.hasPendingRequest)}</span>
-      <button onClick={() => props.onSubmit({ requestedManagerId: 'm1', reason: 'r' })}>
-        mock-mgr
-      </button>
-    </div>
-  ),
+  }) => {
+    mockManagerSubmit = props.onSubmit;
+    return (
+      <div>
+        <span>pending:{String(props.hasPendingRequest)}</span>
+        <button onClick={() => props.onSubmit({ requestedManagerId: 'm1', reason: 'r' })}>
+          mock-mgr
+        </button>
+      </div>
+    );
+  },
 }));
 
 const pageData = (items: unknown[], page = 1, totalPages = 3) => ({
@@ -78,6 +87,14 @@ const expense = {
   status: 'Pending',
   category: 'Travel',
   amount: 300,
+};
+const sentBack = {
+  id: 'r3',
+  requestNumber: 13,
+  type: 'Work From Home',
+  status: 'Sent Back',
+  reason: 'Internet issue',
+  days: 1,
 };
 
 const renderPage = () => {
@@ -126,7 +143,7 @@ describe('RequestsPage handlers and states', () => {
     mgrFn.mockReturnValue({ unwrap: jest.fn().mockResolvedValue({}) });
     (useGetMyRequestsQuery as jest.Mock).mockReturnValue({
       isLoading: false,
-      data: pageData([leave, expense], 2),
+      data: pageData([leave, expense, sentBack], 2),
     });
     (useGetLeaveBalanceQuery as jest.Mock).mockReturnValue({ data: undefined });
     (useGetRequestByIdQuery as jest.Mock).mockReturnValue({ data: undefined });
@@ -166,11 +183,11 @@ describe('RequestsPage handlers and states', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it('renders leave and expense rows, withdraw only for pending, and pending manager flag', () => {
+  it('renders leave and expense rows, allows withdrawal for pending and sent-back requests, and shows pending manager flag', () => {
     renderPage();
     expect(screen.getByText('2 day(s) — Family')).toBeInTheDocument();
     expect(screen.getByText('Travel — ₹300')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Withdraw' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Withdraw' })).toHaveLength(2);
     expect(screen.getByText('pending:true')).toBeInTheDocument();
   });
 
@@ -184,26 +201,29 @@ describe('RequestsPage handlers and states', () => {
     );
     expect(useGetRequestByIdQuery).toHaveBeenLastCalledWith('r9', { skip: false });
 
-    createFn.mockReturnValue({ unwrap: jest.fn().mockRejectedValue(new Error('x')) });
-    fireEvent.click(screen.getByText('mock-create'));
-    await act(async () => {});
+    const failure = { data: { error: { message: 'Rejected' } } };
+    createFn.mockReturnValue({ unwrap: jest.fn().mockRejectedValue(failure) });
+    await expect(mockRequestSubmit!({ type: 'Leave' })).rejects.toBe(failure);
     expect(toasts(store)).toHaveLength(1);
   });
 
   it('withdraws a request with success toast and swallows failures', async () => {
     const store = renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+    const withdrawButtons = screen.getAllByRole('button', { name: 'Withdraw' });
+    fireEvent.click(withdrawButtons[0]);
     await waitFor(() =>
       expect(toasts(store)[0]).toEqual(
         expect.objectContaining({ message: 'Request withdrawn' })
       )
     );
     expect(withdrawFn).toHaveBeenCalledWith('r2');
+    fireEvent.click(withdrawButtons[1]);
+    await waitFor(() => expect(withdrawFn).toHaveBeenCalledWith('r3'));
 
     withdrawFn.mockReturnValue({ unwrap: jest.fn().mockRejectedValue(new Error('x')) });
-    fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+    fireEvent.click(withdrawButtons[0]);
     await act(async () => {});
-    expect(toasts(store)).toHaveLength(1);
+    expect(toasts(store)).toHaveLength(2);
   });
 
   it('submits manager request with toast and swallows failures', async () => {
@@ -214,9 +234,9 @@ describe('RequestsPage handlers and states', () => {
     );
     expect(mgrFn).toHaveBeenCalledWith({ requestedManagerId: 'm1', reason: 'r' });
 
-    mgrFn.mockReturnValue({ unwrap: jest.fn().mockRejectedValue(new Error('x')) });
-    fireEvent.click(screen.getByText('mock-mgr'));
-    await act(async () => {});
+    const failure = { data: { error: { message: 'Rejected' } } };
+    mgrFn.mockReturnValue({ unwrap: jest.fn().mockRejectedValue(failure) });
+    await expect(mockManagerSubmit!({ requestedManagerId: 'm1', reason: 'r' })).rejects.toBe(failure);
     expect(toasts(store)).toHaveLength(1);
   });
 

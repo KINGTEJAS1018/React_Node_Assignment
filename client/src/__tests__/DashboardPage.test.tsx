@@ -218,9 +218,9 @@ describe('DashboardPage', () => {
       expect(screen.queryByText('Workflows & Users')).not.toBeInTheDocument();
     });
 
-    it('shows all admin quick actions', () => {
+    it('shows permitted admin quick actions', () => {
       renderAs('Admin', { data: undefined });
-      expect(screen.getByRole('link', { name: /Open Inbox/ })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Open Inbox/ })).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: /Open Audit/ })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /Manage Workflows/ })).toHaveAttribute(
         'href',

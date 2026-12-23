@@ -42,6 +42,11 @@ describe('InboxPage', () => {
     fireEvent.change(screen.getByLabelText('Filter inbox by type'), {
       target: { value: 'Leave' },
     });
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'requestNumber' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sort ascending' }));
+    expect(useGetInboxQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sortBy: 'requestNumber', sortOrder: 'asc', page: 1 })
+    );
     expect(useGetInboxQuery).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'Leave' })
     );

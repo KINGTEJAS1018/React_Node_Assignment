@@ -145,6 +145,31 @@ describe('molecules', () => {
     expect(onReset).toHaveBeenCalled();
   });
 
+  it('FilterBar sort selector and direction control report both values', () => {
+    const onChange = jest.fn();
+    const props = {
+      search: '',
+      onSearchChange: jest.fn(),
+      sort: {
+        sortBy: 'createdAt',
+        sortOrder: 'desc' as const,
+        options: [
+          { label: 'Created date', sortBy: 'createdAt' },
+          { label: 'Name', sortBy: 'name' },
+        ],
+        onChange,
+      },
+    };
+    const { rerender } = render(<FilterBar {...props} />);
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'name' } });
+    expect(onChange).toHaveBeenLastCalledWith('name', 'desc');
+    fireEvent.click(screen.getByRole('button', { name: 'Sort ascending' }));
+    expect(onChange).toHaveBeenLastCalledWith('createdAt', 'asc');
+    rerender(<FilterBar {...props} sort={{ ...props.sort, sortOrder: 'asc' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sort descending' }));
+    expect(onChange).toHaveBeenLastCalledWith('createdAt', 'desc');
+  });
+
   it('FilterBar date inputs tolerate missing handlers', () => {
     render(<FilterBar search="" onSearchChange={jest.fn()} showDateRange />);
     fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-01-01' } });
@@ -198,6 +223,24 @@ describe('ToastContainer', () => {
       </Provider>
     );
     expect(container.firstChild).toBeNull();
+  });
+
+  it('keeps each toast on its own five-second timer when the stack changes', () => {
+    jest.useFakeTimers();
+    const store = makeStore();
+    render(
+      <Provider store={store}>
+        <ToastContainer />
+      </Provider>
+    );
+    act(() => store.dispatch(showToast({ type: 'info', message: 'first' })));
+    act(() => jest.advanceTimersByTime(2000));
+    act(() => store.dispatch(showToast({ type: 'success', message: 'second' })));
+    act(() => jest.advanceTimersByTime(3000));
+    expect(screen.queryByText('first')).toBeNull();
+    expect(screen.getByText('second')).toBeInTheDocument();
+    act(() => jest.advanceTimersByTime(2000));
+    expect(screen.queryByText('second')).toBeNull();
   });
 
   it('dismisses manually and auto-dismisses after 5s', () => {
