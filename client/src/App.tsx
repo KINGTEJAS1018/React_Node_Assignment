@@ -168,7 +168,7 @@ export const App: React.FC = () => {
             path="/inbox"
             element={
               <ProtectedRoute>
-                <RoleRoute allowedRoles={['Manager', 'HR', 'Admin']}>
+                <RoleRoute allowedRoles={['Manager', 'HR']}>
                   <InboxPage />
                 </RoleRoute>
               </ProtectedRoute>
