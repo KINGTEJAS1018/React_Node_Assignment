@@ -1,0 +1,805 @@
+
+--- Page 1 ---
+
+Project Overview
+Objective
+Build a fully functional full-stack application, Approvelt - an Approval Workfiow Engine, in
+vhich employees raise Leave, Work Fron Home and Expense requests that travel through i
+contigurable chain of approvers. The solution covers both the React frontend and th
+Node. js backend, including the data model, the API design and the workflow engine.
+The application is used by four roles: Employee, Manager, HR and Admin. Admins configure
+how requests are approved; Employees raise requests; Managers and HR approve, reject or
+send them back; HR and Admin oversee everything through an audit trail.
+Core Business Entities
+The following concepts must exist in the design. How they are structured and related is a
+design decision.
+User (with role and reporting manager) and Leave Balance
+Request (Leave, Work From Home, Expense Claim)
+• Workflow (ordered approval steps with conditions and escalation timeouts)
+• Delegation (approval authority handed over for a date range)
+• Audit entry (an immutable record of every action on a request)
+Notification
+• Manager-change request (an Employee's request for a different reporting manager)
+Tech Stack
+• Frontend: React 19 (functional components and hooks), TypeScript 5.x, React
+Router, Redux Toolkit with RTK Query, Atomic Design for Ul structure
+• Backend: Node. js 24 LTS (Node. js 26 LTS is also accepted), Express, MongoDB 8.x
+with Mongoose, JWT authentication
+Backend & Database
+Build all REST APIs following the endpoint list in the Annexure. Request and
+response bodies, validation rules and the database schema are design decisions.
+All application data and all workflow rules must be stored in MongoDB.
+Provide interactive API documentation using swagger-ui-express so that every
+endpoint can be explored and tried from the browser.
+Never retur password hashes or other internal fields in any response; shape every
+response explicitly instead of retuming raw database documents.
+Testing
+Unit tests with Jest and React Testing Library on the client and Jest with Supertest
+on the server, coverage target ≥ 75%. A coverage report must be generated (for
+example with Jest's -coverage option) and its summary included in the README.
+
+--- Page 2 ---
+
+on am a to coe colorage option and a sumay induded the README
+HU SPARK 26.12.3 - React + Node Track • Page 4
+Documentation
+• README with setup steps, project structure, environment configuration, a data
+model diagram or description of the database design, design decisions, and API
+documentation (with request and response examples).
+
+--- Page 3 ---
+
+Prerequisites & General Requirements
+A boilerplate containing only a basic React and Node. js setup is provided. All other
+work is built on top of it.
+components and no use of the any type for domain data.
+Frontend layering: Pages (smart) → Organisms / Molecules / Atoms (presentational)
+→ Hooks and Services → API layer.
+Backend layering: Routes → Controllers → Services → Models. Business rules
+belong in services, not in routes or controllers.
+All API calls must go through one centralised API layer; components must never call
+fetch or axios directly.
+enforced both in the Ul and on the server.
+Implement the endpoints listed in the Annexure exactly as named. Pagination and
+- not per screen.
+No hardcoded data: everything shown in the Ul must be fetched from the database.
+Approval rules must live in the database, not in code.
+Expose Swagger documentation for all endpoints using swagger-ui-express.
+Never retum password hashes or other internal fields in any response; map every
+response explicitly.
+• Pagination and sorting are required on all list views.
+Git practices: use feature branches, make small and meaningful commits with clear
+README with run steps, environment configuration, a data model diagram or
+description of the database design, and API documentation of what is built.
+included in the README.
+Design Link
+labels; the field names in the database and APIs are a design decision.
+
+--- Page 4 ---
+
+Milestones
+MILESTONE 1: Project Foundation & Authentication
+1.1 Project Setup & App Shell
+Task: Configure development and production environment settings (API base URL,
+database connection, JWT secret) and connect the server to MongoDB. Create the
+app shell with a top navigation bar and placeholder pages.
+structure before any feature work begins.
+- Key Components / Behaviours:
+- AppShell with NavBar and a content area for pages
+- Environment configuration for client and server, with no secrets committed
+- Health page showing server and database status as a badge
+- Server folder structure separating routes, controllers, services and models
+Acceptance: Start both applications, open the app and see a working navigation bar
+with the health status showing 'UP.
+1.2 HTTP Layer, JWT Middleware & Global Error Handling
+• Task: Build a centralised API layer on the client that attaches the JWT to every
+protected call and handles failures in one place. On the server, implement JWU
+verification middleware, request validation middleware and a global error-handing
+middleware.
+• Business Goal: Centralise cross-cutting HTTP concers so individual features stay
+clean.
+• Key Components / Behaviours:
+- Client API layer (RTK Query base query) with automatic token attachment and
+error mapping
+Token helper: one small module exposing gefToken), setToken(token) and
+clear Token), and the only place in the application that reads or writes the
+stored token
+The API layer (to attach the token), route guards (to check for a session),
+instead of touching storage directly, so the storage choice (memory or
+sessionstorage) can be changed in one file
+Server authentication middleware and global error middleware
+- One consistent pagination structure and one consistent error structure used by
+every API
+the same handler.
+1.3 Registration, Login & Logout
+Task: Build Registration and Login pages with client-side validation (required fields,
+email pattern, etc.) and matching server-side validation. Passwords must be stored
+securely hashed. Registration always creates an Employee with no reporting
+manager; the user cannot choose a role or a manager, and the server must ignore
+any role or manager sent in the request. After login, keep the user signed in across
+HU SPARK 28 123 Resc + Node Track • Page 7
+
+--- Page 5 ---
+
+redirects to login.
+users to obtain access to the application.
+Key Components / Behaviours:
+RegisterForm and LoginForm with inline validation
+Secure password hashing on the server
+Session restoration when the app loads
+- Logout control in the NavBar
+Acceptance: Register a user, who is created as an Employee with no manager, log
+in and see the dashboard, refresh the page and stay signed in, then log out and be
+redirected to login. Sending a role in the registration request has no effect.
+1.4 Protected Pages & Role-Based Access
+role middleware. Show only the navigation links relevant to the logged-in role.
+Business Goal: Prevent unauthorised users from reaching protected views or data,
+in the Ul and in the API.
+Key Components / Behaviours:
+ProtectedRoute and RoleRoute components
+NavBar with role-based links
+Unauthorized page
+- Server-side role-check middleware
+Acceptance: An Employee who opens an Admin page is redirected to the
+Unauthorized page, and calling an Admin API directly with an Employee token
+returns 403.
+Milestone 1 - General Acceptance Criteria
+Testing: Unit test coverage ≥ 75% for all services, components, hooks and API logic
+in this milestone (Jest, React Testing Library and Supertest).
+Form Validation: All forms must have client-side validation with inline error
+messages, and the same rules must be enforced on the server, no empty or invalid
+submissions allowed.
+UI Alignment: Implementation must match the Figma designs and should be pixel
+perfect across breakpoints.
+Dynamic Data: All data must come from the database through the APIs; no
+hardcoded or mock data in the Ul, and no hardcoded business rules in code.
+Responsiveness: Screens must be fully responsive - mobile-first (< 768 px), tablet
+(768-1024 px) and desktop (> 1024 px).
+MILESTONE 2: Workflows, Users & Requests
+Build the approval workflow configuration, user and leave balance management, and the
+employee-facing request screens. All data is stored in MongoDB and nothing is hardcoded.
+2.1 Approval Workflow Configuration (Admin)
+Task: Allow Admins to configure, for each request type (Leave, Work From Home,
+Expense Claim), an ordered list of approval steps. Each step identifies who must
+
+--- Page 6 ---
+
+timeout that the Admin can set in minutes or hours, and can be conditional on
+request data - for example, an extra HR step only when a leave exceeds a number
+database and interpreted at runtime; no approval chain may be hardcoded.
+Business Goal: Let the organisation change its approval rules without changing
+code.
+Key Components / Behaviours:
+- WorkflowList for all request types
+- WorkflowBuilder to add, remove and reorder steps and set approver, condition
+and timeout
+Validation of workfiow configuration (for example, at least one step)
+Server-side workflow evaluation that selects the steps for a given request
+new chain with no code change.
+2.2 Raising & Tracking Requests (Employee)
+Task: Allow Employees to raise Leave, Work From Home and Expense requests
+through a form whose fields change by request type, validated on client and server.
+dates for the same employee, and leave beyond the available balance, must be
+rejected. An Employee who has no reporting manager cannot raise a request and is
+shown a clear message with a way to ask for a manager (see 2.3).
+Business Goal: Give employees a simple way to raise requests and follow their
+progress.
+Key Components / Behaviours:
+RequestForm that adapts to the selected type
+MyRequests list with status badges
+Withdraw action for pending requests
+- Server-side checks for overlapping dates and insufficient balance
+2.3 Users, Roles, Reporting Lines & Manager Requests
+(a new user starts with a balance of 0). Only an Admin may change roles, and the
+and can raise a request to change their reporting manager by choosing a user who
+holds the Manager role and giving a reason; only one such request can be pending
+at a time. An Admin approves or rejects these requests (a comment is required to
+reject), the decision is recorded in the audit trail, and both the employee and the
+requested manager receive a notification.
+Key Components / Behaviours:
+- UserList with role, manager and balance columns
+- UserEditForm for role, reporting manager and leave balance
+HU SPARK 25 12.3 • React + Node Track Fage 9
+
+--- Page 7 ---
+
+LeaveBalanceCard for employees
+- ManagerRequestForm for Employees and ManagerRequestList for Admin
+decisions
+- Server-side validation of reporting lines and Admin-only enforcement for
+changing roles
+• Acceptance: Changing a user's manager changes whose inbox their new requests
+go to. Invalid reporting lines are rejected. An Employee can request a manager and
+an Admin can approve it, and a non-Admin cannot change roles.
+2.4 RTK Query & Hooks Refactor
+Task: Refactor all data fetching to use RTK Query with caching and tag-based
+invalidation, use a debounced search hook for search inputs, and make sure effects
+clean up after themselves. Cached lists must refresh automatically after a mutation.
+Business Goal: Demonstrate idiomatic React data handling and avoid stale data
+and memory leaks.
+Key Components / Behaviours:
+RTK Query endpoints for every module built so far
+useDebounce custom hook used by all search inputs
+Cache invalidation after create, update and withdraw actions
+Cleanup of effects, subscriptions and in-flight requests when components
+unmount
+Acceptance: Search inputs are debounced, lists refresh without a manual reload
+after changes, and there are no console warnings when navigating between pages.
+General Acceptance Criteria
+Milestone 2 -
+Testing: Unit test coverage ≥ 75% for all services, components, hooks and API logic
+in this milestone (Jest, React Testing Library and Supertest).
+Form Validation: All forms must have client-side validation with inline error
+messages, and the same rules must be enforced on the server, no empty or invalid
+submissions allowed.
+UI Alignment: Implementation must match the Figma designs and should be pixel
+perfect across breakpoints.
+Dynamic Data: All data must come from the database through the APIs; no
+hardcoded or mock data in the Ul, and no hardcoded business rules in code.
+Responsiveness: Screens must be fully responsive - mobile-first (< 768 px), tablet
+(768-1024 px) and desktop (> 1024 px).
+MILESTONE 3: Approval Engine & Inbox
+Bulld the core of the system: the approval engine and the approver experience. Requests
+must move through the configured workflow strictly according to the lifecycle rules in the
+Annexure, and every action must be recorded.
+3.1 Approval Actions & Request Lifecycle
+Task: Implement approve, reject and send back for the current approver. The server
+must enforce the lifecycle rules in the Annexure: only the approver whose step is
+current may act, only legal transitions are allowed, and illegal attempts are rejected
+with an appropriate error. Approving moves the request to the next step or marks it
+Approved when the last step is done. Reject and send back require a comment. A
+request that is sent back returns to the Employee, who can edit and resubmit it,
+НІКОДРИЗА 122, RANN+N
+nvestigate
+M365
+
+--- Page 8 ---
+
+view rermission...
+restarting the workflow. Employees can withdraw a pending request, and an
+approved leave can be cancelled before it starts.
+Business Goal: Make approvals reliable, predictable and traceable.
+Key Components / Behaviours:
+- Lifecycle logic in a dedicated service, not scattered across routes
+- StatusBadge and action buttons shown only when the action is permitted
+Mandatory comment dialog for reject and send back
+- Edit-and-resubmit flow for sent-back requests
+again.
+3.2 Approval Inbox & Request Detail
+Task: Build an Approval Inbox listing the requests waiting for the logged-in approver,
+including items received through delegation, with filters and pagination. Build a
+(who did what, when, with what comment, and on whose behalf). The page must
+adapt to the role and the request state.
+what happened to a request.
+• Key Components / Behaviours:
+InboxList with filters
+RequestDetail page
+AuditTimeline component
+RoleAwareActionBar showing different actions to Employee, approver and HR
+Acceptance: The same request shows different available actions to the Employee,
+the current approver and HR, and the timeline lists every action in order.
+3.3 Delegation & Auto-Escalation
+Task: Allow a Manager or HR user to delegate their approval authority to another
+user for a date range. While the delegation is active the delegate sees the
+delegator's pending items and can act on them, and the timeline records the action
+as taken on behalf of the delegator. Delegating to oneself, and circular delegation,
+timeout, the system escalates it to the approver's own manager (or HR if there is
+Business Goal: Keep requests moving when approvers are away or unresponsive.
+Key Components / Behaviours:
+DelegationForm and DelegationList
+Delegate picker
+Scheduled escalation mechanism on the server
+Escalation and on-behalf-of entries in the audit timeline
+Acceptance: A delegate can act during the delegation window and the action is
+recorded on behalf of the delegator. A request that exceeds its timeout moves to the
+next approver automatically, and only once per step.
+sinate
+
+--- Page 9 ---
+
+3.4 Concurrency & Data Consistency
+Task: Make sure that two users acting on the same request at the same time cannot
+clear conflict response, which the Ul explains before refreshing the request. Leave
+balance must be deducted only when a leave request is finally approved and
+restored when an approved leave is cancelled; the status change and the balance
+change must succeed or fail together. MongoDB transactions need a replica set, so a
+design that keeps both changes atomic without transactions is equally acceptable.
+Business Goal: Protect the integrity of approvals and balances under real-world
+usage.
+Key Components / Behaviours:
+- Server-side protection against simultaneous conflicting actions (any suitable
+strategy)
+ConflictNotice shown in the Ul with an automatic refresh of the request
+- Consistent balance updates tied to the request lifecycle
+exactly once.
+Milestone 3 - General Acceptance Criteria
+Testing: Unit test coverage ≥ 75% for all services, components, hooks and API logic
+in this milestone (Jest, React Testing Library and Supertest).
+messages, and the same rules must be enforced on the server, no empty or invalid
+submissions allowed.
+• Alignment: Implementation must match the Figma designs and should be pixel
+perfect across breakpoints.
+• Dynamic Data: All data must come from the database through the APIs; no
+hardcoded or mock data in the Ul, and no hardcoded business rules in code.
+Responsiveness: Screens must be fully responsive - mobile-first (< 768 px), tablet
+(768-1024 px) and desktop (> 1024 px).
+MILESTONE 4: Dashboard, Oversight, Global State &
+Notifications
+Add the role-aware dashboard, the HR and Admin oversight screens, centralised state
+management and a notification system.
+4.1 Dashboard
+Task: Build a post-login landing page that adapts to the role. Employees see their
+request counts by status, leave balance and recent requests. Managers see their
+pending approvals and recent team requests. HR and Admin see organisation-wide
+totals. Include quick-action cards that lead to the most common tasks.
+Business Goal: Give each user one landing point that surfaces what matters to
+them.
+Key Components / Behaviours:
+- DashboardPage
+- StatCard (reusable metric card)
+- RecentRequestsList
+HU SPARK 20 12.3 • React +
+Je Track - Page 12
+
+--- Page 10 ---
+
+QuickActionCard
+Acceptance: The dashboard loads all values from live data, differs by role, and the
+quick actions navigate correctly.
+4.2 All Requests & Audit Explorer (HR / Admin)
+Task: Build a page for HR and Admin with a paginated list of all requests in the
+organisation, filterable by type, status, employee and date range, and an audit
+explorer showing action records across the system. Opening any request shows its
+full history.
+Business Goal: Enable oversight and accountability across the organisation.
+• Key Components / Behaviours:
+AllRequestsTable with filters
+AuditExplorer
+- Link from each row to the full request history
+Acceptance: HR can find any request using the filters and see everything that
+happened to it.
+4.3 Centralised State Management
+Task: Implement centralised state with Redux Toolkit for the following slices:
+after a page refresh. Redux DevTools must be enabled in development.
+Business Goal: Make application state predictable, debuggable and scalable.
+• Key Components / Behaviours:
+One slice or API definition per feature, kept alongside the feature
+Typed selectors and typed hooks
+- Authentication rehydration on app load
+- No component calls the network directly
+Acceptance: State changes are visible in Redux DevTools, and a page refresh
+restores the signed-in user.
+4.4 Notification & Toast System
+several arrive together. Connect it to the global error handling so API errors show a
+toast automatically. Add a notification bell that shows the number of items waiting for
+the user and recent decisions or escalations on their requests, with the ability to mark
+them as read.
+Business Goal: Provide consistent, non-blocking feedback across the whole
+application.
+Key Components / Behaviours:
+ToastService with success, error, waming and info methods
+ToastContainer and Toastitem components
+NotificationBell with unread count
+Notifications stored and read from the database
+Acceptance: API errors show an error toast automatically, toasts stack and auto-
+dismiss after 5 seconds, and the bell updates when an approval decision is made.
+HU SPARK 26.12.3 • Read + Noda Track • Page 13
+
+--- Page 11 ---
+
+Milestone 4 - General Acceptance Criteria
+in this milestone (Jest, React Testing Library and Supertest).
+Form Validation: All forms must have client-side validation with inline error
+messages, and the same rules must be enforced on the server, no empty or invalid
+submissions allowed.
+UI Alignment: Implementation must match the Figma designs and should be pixel
+perfect across breakpoints.
+Dynamic Data: All data must come from the database through the APIs; no
+hardcoded or mock data in the Ul, and no hardcoded business rules in code.
+(768-1024 px) and desktop (> 1024 px).
+MILESTONE 5: UI Polish, Error States & Application Hardening
+submission.
+5.1 Common Filtering Logic
+Task: Build a reusable filtering mechanism used by all list views (My Requests,
+Inbox, Users, Workflows, Audit). It must include a debounced text search and
+dropdown filters for status, type and other relevant categories, and a date range
+where it makes sense.
+• Key Components / Behaviours:
+- Reusable FilterBar component and filtering hook
+- Debounced search on every search input
+- Filter state that resets cleanly when leaving a page
+Acceptance: Every list view uses the same filtering component and behaves
+consistently.
+5.2 Global Ul States
+Task: Implement standard loading, empty and error states for every list and detail
+server and a Try Again' button that repeats the fetch.
+Business Goal: Prevent a broken or confusing experience when data is slow,
+missing or unavailable.
+Key Components / Behaviours:
+LoadingSpinner and SkeletonLoader components
+EmptyState component with message and optional action
+ErrorState component with retry
+no data and an error state with retry when the API fails.
+5.3 Responsive Layout & Breakpoint Compliance
+Task: Audit and fix all screens for mobile (< 768 px), tablet (768-1024 px) and
+desktop (> 1024 px). Navigation must switch from a top or side bar on desktop to a
+HU SPARK 20 12 3 • React + Node Track • Page 14
+vestigate
+
+--- Page 12 ---
+
+hamburger menu or bottom tabs on mobile. Tables must become card lists on
+mobile, and dialogs must be full screen on mobile. Interactive elements must have a
+minimum tap target of 44 × 44 px.
+Business Goal: Most users will access the application on mobile devices, so every
+screen must work well there.
+Key Components / Behaviours:
+- Responsive navigation
+- Table-to-card layout on small screens
+Full-screen dialogs on mobile
+Acceptance: Chrome DevTools checks at 375 px, 768 px and 1280 px show no
+overflow, truncation or broken layout.
+5.4 Form Validation & UX Hardening
+Task: Audit every for for consistent validation. Required fields must show an error
+on blur and on submit. Password fields must have a show/hide toggle. Submit
+buttons stay disabled until the form is valid. Asynchronous validation, such as
+checking that an email is not already registered, must show a loading indicator.
+Validation errors retumed by the server must be shown against the matching fields.
+• Business Goal: Consistent, accessible validation is a baseline requirement for a
+production application.
+• Key Components / Behaviours:
+Central helper for validation error messages
+- PasswordToggle component
+Async email check with loading indicator
+- Display of server-side field errors on forms
+Acceptance: Every field shows the right message on blur, submit buttons enable
+only when valid, and password toggles work everywhere.
+Milestone 5 - General Acceptance Criteria
+Testing: Unit test coverage ≥ 75% for all services, components, hooks and API logic
+in this milestone (Jest, React Testing Library and Supertest).
+Form Validation: All forms must have client-side validation with inline error
+messages, and the same rules must be enforced on the server, no empty or invalid
+submissions allowed.
+Ul Alignment: Implementation must match the Figma designs and should be pixel
+perfect across breakpoints.
+Dynamic Data: All data must come from the database through the APIs; no
+hardcoded or mock data in the Ul, and no hardcoded business rules in code.
+Responsiveness: Screens must be fully responsive - mobile-first (< 768 px), tablet
+(768-1024 px) and desktop (> 1024 px).
+
+--- Page 13 ---
+
+Brownie Points (Optional Enhancements)
+Each item should be demonstrable during the final review.
+Dark Mode: Implement a theme toggle using CSS custom properties, persist the
+preference and apply it when the app loads.
+major pages, with zero critical axe-core violations and full keyboard navigation.
+Unit Testing > 90%: Push coverage beyond 90% for statements, branches,
+functions and lines on both client and server.
+• Analytics Page: Build a page for HR and Admin with charts showing average
+approval time, rejection rate and the approver who takes longest to respond.
+Infinite Scroll: Replace Next / Previous pagination on the request lists with infinite
+scroll using the Intersection Observer API.
+
+--- Page 14 ---
+
+Annexure: Implementation Guidance
+Components & Structure (Required Pattern)
+• Use function components and hooks only. Organise the Ul with Atomic Design:
+atoms (badge, button), molecules (request card, timeline item), organisms (inbox,
+workflow builder) and pages.
+• Use React Router with a protected-route wrapper for authentication and a role-route
+wrapper for role-restricted pages. Lazy-load feature pages with React lazy.
+Redux Toolkit & RTK Query
+• Keep each feature's slice and API definition together, for example
+src/features/requests.
+• Use RTK Query for server data with tags for cache invalidation; use slices for client-
+only state such as the signed-in user.
+• Export typed selectors and typed hooks.
+Custom Hooks
+Extract reusable logic into hooks, for example useDebounce, useAuth and
+usePagination.
+Always clean up timers, listeners and in-flight requests when a component unmounts.
+TypeScript
+Define interfaces for domain models and enums for request types and statuses.
+Avoid any.
+Forms & Validation
+Validate on blur and on submit. Keep validation messages in one central place so
+they are consistent.
+Show errors retumed by the server against the correct field.
+Backend Structure (Node / Express)
+Use the layering Routes → Controllers → Services → Models. Put approval logic in
+services.
+Use middleware for authentication, role checks, request validation and error
+handling.
+Use a response-mapping step so that password hashes and other interal fields
+never leave the server.
+Password & Token Handling Notes
+Hash passwords with a strong algorithm such as bcrypt. Never store or log plain
+passwords.
+Registration always creates an Employee: any role or manager sent by the client
+must be ignored. Passwords are always stored hashed.
+
+--- Page 15 ---
+
+sessionStorage.
+clearloken functions. Only this helper may touch the storage (memory or
+sessionStorage); every other part of the application asks the helper for the token.
+On a 401 response, log the user out and redirect to the login page.
+Design Decisions
+them is discussed during the viva.
+Request Lifecycle Rules
+These business rules are fixed and must be followed exactly. A request has exactly one
+status at a time, and every status change is recorded in the audit trail with who acted, when,
+and the comment if one was given.
+Statuses and Allowed Actions
+Available actions and result
+Who can act
+What it means
+Approve: stays Pending at the
+Status
+The approver of the current
+next step, or becomes Approved
+The request has been
+step, or an active delegate
+if it was the last step
+Pending
+submitted and is waiting for
+of that approver. The
+Reject: becomes Rejecled
+the approver of the current
+request owner can only
+Send back: becomes Sent Back
+workflow step.
+withdraw.
+Withdraw (owner): becomes
+Withdrawn
+Edit and resubmit: becomes
+Pending again, starting from the
+The request owner.
+An approver has retumed
+first step
+Sent Back
+the request to its owner for
+Withdraw: becomes Withdrawn
+changes.
+Cancel: becomes Cancelled
+The request owner, for
+Every step of the workflow
+leave requests only and
+Approved
+only before the leave
+has approved the request.
+starts.
+None. This is a final status,
+No one.
+An approver has declined
+None. This is a final status.
+Rejected
+the request.
+No one.
+The owner took the request
+None. This is a final status.
+Withdrawn
+back
+No one.
+The owner cancelled an
+Cancelled
+approved leave before il
+started.
+How a Request Moves
+evaluated and the request becomes Pending at the first step.
+
+--- Page 16 ---
+
+Who can act: At each step only the approver of that step, or an active delegate of
+that approver, can act. Anyone else who tries is refused.
+Approve: If more steps remain, the request stays Pending and moves to the next
+step. If it was the last step, the request becomes Approved.
+Send back returns it to the owner.
+Resubmitting: After a send back, the owner edits and resubmits. The request starts
+again from the first step, and earlier approvals no longer count.
+• Withdrawing: The owner can withdraw a request while it is Pending or Sent Back.
+the leave balance is restored.
+Final statuses: Rejected, Withdrawn and Cancelled allow no further action. An
+Approved request can only move to Cancelled.
+Escalation: When a step times out, the request is escalated to the approver's own
+manager (or HR if there is none). The status stays Pending, and the escalation is
+recorded in the audit trail.
+• Refused actions: Any action that is not allowed from the current status, or is
+attempted by someone who is not permitted, is refused with an error (see Status
+Codes).
+Example
+A 5-day leave request with the workflow Manager → HR:
+The Employee raises the leave. Status: Pending, current step: Manager.
+The Manager approves. Status: Pending, current step: HR.
+HR approves. Status: Approved, and the leave balance is deducted.
+Alternative: HR sends the request back with a comment. Status: Sent Back. The
+Employee edits and resubmits. Status: Pending, current step: Manager again.
+Cancelled, and the leave balance is restored.
+Demo Accounts (Test Data to Have Ready)
+in as every role. Register them through the Register page using the password Test@1234
+escalation can be demonstrated.
+Email
+Notes
+Role
+Reports to
+Configures workflows
+admin@approveit.test
+Admin
+and users
+Final approver and
+HR
+hr@approveit.test
+escalation target
+manager1@approveit.test
+hr@approveit.test
+Team: employee1,
+Manager
+employeez
+manager2@approveit.test
+Team: employee3,
+hr@approveit.test
+Manager
+employee4
+employee1@approveit.test
+Employee
+manager1@approveit.test
+HU SPARK 20.12.3 • React + Node Track • Page 10
+
+--- Page 17 ---
+
+
+--- Page 18 ---
+
+API Documentation
+Base Configuration
+• Base URL: /api/v1
+Authorization: Bearer «token>
+• Roles: EMPLOYEE, MANAGER, HR, ADMIN
+Consistency Rules
+and retums its results in one consistent paginated structure. The UI handles
+pagination generically through one reusable component.
+contains at least a human-readable message and, for validation failures, the errors
+for each field. The Ul handles errors generically through one reusable handler.
+decisions. Document them in the README.
+Status Codes
+Use it for
+Code
+200 / 201
+Successful read or update / successful creation
+204
+Successful action with no response body (logout and removing a delegation)
+Validation failure
+400
+401
+Missing, invalid or expired token
+Authenticated but not allowed (wrong role, or not the caller's step to act on)
+403
+Resource not found
+404
+Conflict: the request was changed by someone else, or the fransition is not legal in its current
+409
+state
+Unexpected server error
+500
+Endpoints
+Access
+Purpose
+Method and path
+Public
+Server and database status
+GET /health
+Public
+Interactive API documentation (Swagger
+GET /api-docs
+Public
+Create an Employee account (role and
+POST /auth/register
+manager cannot be chosen)
+Public
+Sign in and receive a token
+POST /auth/login
+Authenticated
+POST /auth/logout
+Sign out (returns 204)
+GET /auth/me
+Authenticated
+Current user and role
+GET /users
+Admin, HR; Employee
+Paginated user list with filters
+and Manager for pickers
+
+--- Page 19 ---
+
+Access
+Method and path
+Purpose
+Admin
+balance
+Ask to change my reporting manager
+POST /manager-change-requests
+Employee it
+GET /manager-change-requests
+List manager change requests
+Employee (own), Admin
+(all)
+POST /manager-change.
+Approve or reject a manager change
+Admin
+requests/fia)/decision
+request
+Authe
+Own leave balance
+GET /eave-balance
+ated
+Admin
+List workdows
+GET /workflows
+Admin
+Worklow detail
+GET worklows/(ld}
+Admin
+POST /workilows
+Create a workflow
+Admin
+PUT workflows/(id}
+Update a workdow
+POST /requests
+Employee
+Raise a request
+GET frequests
+Employee
+Own requests, paginated
+GET /requests/(id)
+Request detail
+Owner, approver, HR,
+Admin
+PUT /requests/id}
+Owner
+POST /requests/{id}/withdraw
+Owner
+Withdraw a request
+Owner
+POST /requests/{id}/cancel
+Cancel an approved leave
+GET /requests/inbox
+Requests waiting for me, Including
+Manager, HR
+delegated
+Current approver or active
+POST /requests/{id}/actions
+Approve, reject or send back
+delegate
+Audit timeline of one request
+Owner, approver, HR,
+GET /requests/(d)/history
+Admin
+HR, Admin
+GET /requests/all
+All requests with filters
+GET /audit
+HR, Admin
+System-wide audit records
+GET /delegations
+Manager, HR
+My delegations
+POST /deleăations
+Manager, HR
+Create a delegation
+DELETE /delegations/(id)
+Manager, HR
+Remove a delegation (returns 204)
+GET /notifications
+Authenticated
+My notifications
+Authenticated
+Mark a notification as read
+Authenticated
+GET /dashboard/summary
+Role-aware dashboard data
+GET /analytics/summary
+HR, Admin
+Brownie: approval analytics
+submission.
