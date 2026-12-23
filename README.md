@@ -1,169 +1,131 @@
 # ApproveIt — Approval Workflow Engine
 
-Full-stack Approval Workflow Engine built with React 19, TypeScript, Redux Toolkit (RTK Query), Node.js, Express, and MongoDB.
+**ApproveIt** is a full-stack Approval Workflow Engine built with **React 19, TypeScript, Redux Toolkit (RTK Query), Node.js, Express, and MongoDB**. Employees raise **Leave**, **Work From Home**, and **Expense Claim** requests that travel through configurable, database-driven approval chains with role-based access control, delegation, auto-escalation, optimistic concurrency control, and an immutable audit trail.
 
-## Architecture & Structure
+---
 
-- **Frontend (`client/`)**: Atomic Design (`pages` -> `organisms` / `molecules` / `atoms`), centralized RTK Query API layer (`src/services/baseApi.ts`), single in-memory token module (`src/utils/tokenHelper.ts`), global toast error handler (`src/components/molecules/Toast.tsx`), and reusable `Pagination` and `FilterBar` molecules.
-- **Backend (`server/`)**: Layered Express architecture (`routes` -> `controllers` -> `services` -> `models`), centralized JWT auth & role middleware, pure Express request validation middleware (zero third-party validation libraries), Node `crypto.scrypt` password hashing (`src/utils/password.js`), global error handler, and Swagger UI at `/api-docs`.
+## 1. Architecture & Design
 
-```text
-ApproveIt/
-├── client/
-│   ├── src/
-│   │   ├── app/{hooks,store}.ts
-│   │   ├── components/{atoms,molecules,organisms}/
-│   │   ├── config/env.ts
-│   │   ├── features/{audit,auth,dashboard,delegations,health,notifications,requests,ui,users,workflows}/
-│   │   ├── hooks/{useAuth,useDebounce,useFilters,usePagination}.ts
-│   │   ├── pages/
-│   │   ├── services/baseApi.ts
-│   │   ├── types/
-│   │   └── utils/{tokenHelper,validation}.ts
-│   └── ...
-└── server/
-    ├── src/
-    │   ├── config/{db,env,swagger}.js
-    │   ├── controllers/
-    │   ├── middleware/{auth,error,validate}.middleware.js
-    │   ├── models/
-    │   ├── routes/
-    │   ├── services/
-    │   └── utils/{ApiError,password,response,seed,validation}.js
-    └── tests/
+```mermaid
+flowchart LR
+  UI["React 19 UI (Atomic Design)"] --> RTK["RTK Query (baseApi.ts)"]
+  RTK -->|Bearer JWT via tokenHelper| API["Express REST API"]
+  API --> MW["Auth, Role, Zod Validation & Error Middleware"]
+  MW --> CTRL["Controllers (HTTP Mapping)"]
+  CTRL --> SVC["Services (Workflow, Lifecycle, Delegation, Escalation)"]
+  SVC --> DB[("MongoDB 8.x (Mongoose)")]
+  SCHED["Background Escalation Scheduler"] --> SVC
 ```
 
-## Environment Configuration
+### Frontend (`client/src/`)
+- **Atomic Design**: `pages/` (smart) -> `components/organisms/` -> `components/molecules/` -> `components/atoms/` (presentational), using `assets/` (`logo.svg`, `RequestTypeIcon`).
+- **Centralised API & State**: `services/baseApi.ts` attaches the JWT via `utils/tokenHelper.ts` (`sessionStorage` with memory fallback), handles `401` by clearing credentials, and dispatches global error toasts via `features/ui/uiSlice.ts`.
+- **Feature Co-location**: Each domain (`auth`, `health`, `workflows`, `requests`, `users`, `delegations`, `dashboard`, `audit`, `notifications`) co-locates its RTK Query API and types.
 
-Copy the `.env.example` files and fill in your values (never commit `.env` files):
+### Backend (`server/src/`)
+- **Strict Layering**: `routes -> controllers -> services -> models`. Business logic resides exclusively in `services/`.
+- **Security & Validation**:
+  - **Bcrypt (`bcryptjs`)** password hashing (`utils/password.js`).
+  - **Zod** schema validation (`utils/validation.js` + `middleware/validate.middleware.js`).
+  - **JWT** authentication & role authorization (`middleware/auth.middleware.js`).
+  - **Explicit Response Mapping**: Password hashes (`select: false`) and internal fields are never returned.
+  - **Swagger UI**: Interactive API explorer at `/api-docs`.
 
-- `server/.env`:
-  ```env
-  PORT=5000
-  NODE_ENV=development
-  MONGO_URI=mongodb://localhost:27017/approveit
-  JWT_SECRET=change_this_to_a_secure_secret
-  JWT_EXPIRES_IN=1d
-  CLIENT_URL=http://localhost:5173
-  ```
-- `client/.env`:
-  ```env
-  VITE_API_BASE_URL=http://localhost:5000/api/v1
-  ```
+---
 
-## Run Steps
+## 2. Data Model
+
+```mermaid
+erDiagram
+  User ||--o{ Request : owns
+  User ||--o{ Delegation : delegates
+  User ||--o{ ManagerChangeRequest : requests
+  User ||--o{ Notification : receives
+  Workflow ||--o{ Request : configures
+  Request ||--o{ AuditEntry : records
+```
+
+- **`User`**: `name`, `email` (unique), `passwordHash` (`select: false`), `role` (`Employee | Manager | HR | Admin`), `managerId` (self-ref), `leaveBalance` (default `0`), `isActive`.
+- **`Workflow`**: `requestType` (`Leave | Work From Home | Expense Claim`, unique), `steps[]` (`order`, `approverType`, `approverRole`, `escalationTimeoutMinutes`, `condition: { field, operator, value }`).
+- **`Request`**: `requestNumber`, `version` (optimistic locking), `ownerId`, `type`, `status` (`Pending | Sent Back | Approved | Rejected | Withdrawn | Cancelled`), type fields (`leaveType`, `startDate`, `endDate`, `days`, `expenseDate`, `category`, `amount`, `reason`), `steps[]`, `currentStepIndex`, `stepStartedAt`.
+- **`AuditEntry`**: `entityType`, `entityId`, `action`, `actorId`, `onBehalfOfId`, `comment`, `createdAt`.
+- **`Delegation`**: `delegatorId`, `delegateId`, `startDate`, `endDate`, `isActive`.
+- **`Notification`**: `userId`, `title`, `message`, `isRead`, `entityType`, `entityId`.
+- **`ManagerChangeRequest`**: `employeeId`, `requestedManagerId`, `reason`, `status`, `reviewedBy`, `reviewComment`.
+
+---
+
+## 3. Architectural Decisions & Justifications
+
+| Decision | Choice & Justification |
+| --- | --- |
+| **Token Storage & Refresh Persistence** | `utils/tokenHelper.ts` encapsulates `sessionStorage` (with memory fallback). Refreshing the browser preserves the token; `App.tsx` restores the user via `GET /api/auth/me` with a `cancelled` guard so React StrictMode's double-mount abort does not wipe the session. |
+| **Password Hashing** | `bcryptjs` (cost factor 10) provides salted adaptive hashing resistant to brute-force attacks. |
+| **Request Validation** | **Zod** schemas in `utils/validation.js` validate and transform request bodies consistently, returning field-level `{ field, message }` details that map directly to client form fields. |
+| **Workflow Runtime Evaluation** | Workflows live in MongoDB and are evaluated dynamically when a request is raised or resubmitted (`workflow.service.js`), allowing Admins to change rules without code changes. |
+| **Concurrency Control** | `Request.version` + conditional `findOneAndUpdate({ _id, version })` prevents race conditions (`409 CONFLICT` on stale version). Leave balance deduction uses an atomic `$gte` + `$inc` update with compensating rollback on conflict so it works on standalone MongoDB without requiring a replica set. |
+| **Auto-Escalation** | `escalation.service.js` runs on a background `setInterval` in `server.js` and atomically flips `steps[idx].escalated: false -> true` so each step escalates at most once. |
+
+---
+
+## 4. Milestone-by-Milestone Summary
+
+### Milestone 1 — Foundation, Auth & RBAC
+- **What it does**: App shell, `/health` status check, registration (always `Employee`, no manager), login, logout, session restoration on refresh, and role-based route/API protection (`ProtectedRoute`, `RoleRoute`, `/unauthorized`, `authorize(...roles)`).
+- **How it works**: JWT signed on login/register, attached automatically by `baseApi.ts`, verified by `authenticate` middleware. `401` responses clear credentials and redirect to `/login`; unauthorized roles redirect to `/unauthorized`.
+
+### Milestone 2 — Workflows, Users & Requests
+- **What it does**: Admin configures approval chains (`WorkflowBuilder`); Employees raise Leave, WFH, and Expense requests (`RequestForm`), view `My Requests`, and withdraw pending items; Admins manage roles, reporting lines (loop-checked), leave balances, and employee manager-change requests.
+- **Business Rules**: Rejects requests without a reporting manager, overlapping Leave/WFH dates, or insufficient leave balance.
+
+### Milestone 3 — Lifecycle, Inbox, Delegation & Concurrency
+- **What it does**: Approvers act from `/inbox` or `/requests/:id` (`Approve`, `Reject`, `Send Back` with mandatory comments); owners edit & resubmit `Sent Back` requests or cancel `Approved` leave before `startDate`; Managers/HR delegate authority (`DelegationsPage`) with `"on behalf of"` audit logging; overdue steps auto-escalate once per step.
+
+### Milestone 4 — Dashboard, Audit Explorer & Notifications
+- **What it does**: Role-adapted `DashboardPage`, HR/Admin `AuditExplorerPage` (`/audit`) for all requests and audit logs, stacked auto-dismissing toasts (5s), and `NotificationBell` with unread count and mark-read actions.
+
+### Milestone 5 — Common Filtering, UI States, Responsiveness & Form Hardening
+- **What it does**: Shared `useFilters` + `FilterBar` across all list views; `SkeletonLoader`, `EmptyState`, and `ErrorState` with retry; mobile-first responsive navbar hamburger, `44px` tap targets, table-to-card layout, full-screen mobile modals; `PasswordField` show/hide toggle, disabled submit until valid, and async `/api/auth/check-email` availability check.
+
+---
+
+## 5. Setup & Run Steps
 
 ### 1. Start MongoDB
-Choose one of the following:
-- **Docker (recommended):**
-  ```bash
-  docker run -d -p 27017:27017 --name approveit-mongo mongo:8
-  ```
-- **Local MongoDB service:** `sudo systemctl start mongod`
-- **MongoDB Atlas:** Set `MONGO_URI` in `server/.env` to your Atlas connection string.
+```bash
+docker run -d -p 27017:27017 --name approveit-mongo mongo:8
+```
+*(Or start your local `mongod` service / set a MongoDB Atlas URI in `server/.env`.)*
 
-### 2. Create Environment Files
+### 2. Configure Environment Files
 ```bash
 cp server/.env.example server/.env
 cp client/.env.example client/.env
 ```
 
-### 3. Start Backend & Seed Demo Data (Terminal 1)
+### 3. Install, Seed & Start Backend
 ```bash
 cd server
 npm install
-npm run seed   # Seeds 17 accounts (1 Admin, 3 HRs, 3 Managers, 10 Employees; password: Test@1234) and 3 workflows
-npm run dev
+npm run seed      # Optional: seeds Admin, 3 HRs, 3 Managers, 10 Employees (password: Test@1234)
+npm run dev       # Starts API on http://localhost:5000 (Swagger at /api-docs)
 ```
-Wait for `Server listening on port 5000`. Swagger API documentation is available at `http://localhost:5000/api-docs`.
 
-### 4. Start Frontend (Terminal 2)
+### 4. Install & Start Frontend
 ```bash
 cd client
 npm install
-npm run dev
+npm run dev       # Starts Vite app on http://localhost:5173
 ```
 
-### 5. Open, Register & Login
-1. Open **`http://localhost:5173`** in your browser.
-2. Visit **`http://localhost:5173/health`** (or click **Health**) to confirm Server and Database both show **UP**.
-3. Click **Register** (`/register`) to create an Employee account (e.g., password `Test@1234`), or sign in with a seeded demo account at **`http://localhost:5173/login`**.
-4. Tokens are stored in memory via `src/utils/tokenHelper.ts`; refreshing the page clears the in-memory session and returns to `/login`.
+---
 
-## Data Model & Design Decisions
+## 6. Test Coverage
 
-- **Password Hashing:** `crypto.scrypt` with per-user 16-byte random salt and `crypto.timingSafeEqual` verification (`server/src/utils/password.js`).
-- **Validation:** Pure Express request validators (`server/src/utils/validation.js` + `validate.middleware.js`) returning `400 VALIDATION_ERROR` with per-field details.
-- **Concurrency & Atomic Leave Balance:** Optimistic `version` field on `Request` (`409 CONFLICT` on stale concurrent actions) paired with atomic `User.findOneAndUpdate` leave deduction and compensating rollback if a concurrent update wins.
-- **Escalation:** Background scheduler (`server/src/services/escalation.service.js`) escalates overdue pending steps once per step to the approver's manager (or HR fallback).
-
-### Core Entities
-- `User`: `name`, `email`, `passwordHash` (`select: false`, `crypto.scrypt`), `role` (`Employee | Manager | HR | Admin`), `managerId`, `leaveBalance`, `isActive`
-- `Workflow`: `requestType` (`Leave | Work From Home | Expense Claim`, unique), `steps[]` (`order`, `approverType`, `approverRole`, `escalationTimeoutMinutes`, `condition`)
-- `Request`: `requestNumber`, `version`, `ownerId`, `type`, `status`, type-specific fields, `steps[]`, `currentStepIndex`, `stepStartedAt`
-- `AuditEntry`: immutable record (`entityType`, `entityId`, `action`, `actorId`, `onBehalfOfId`, `comment`, `createdAt`)
-- `Notification`: `userId`, `title`, `message`, `isRead`, `entityType`, `entityId`
-- `ManagerChangeRequest`: `employeeId`, `requestedManagerId`, `reason`, `status`, `reviewedBy`, `reviewComment`
-- `Delegation`: `delegatorId`, `delegateId`, `startDate`, `endDate`, `isActive`
-
-## API Documentation (`/api/v1`)
-
-All responses follow a consistent envelope:
-- Success: `{ "success": true, "data": ... }`
-- Paginated (`page`, `size`/`limit`, `sort`): `{ "success": true, "data": [...], "pagination": { "page", "limit", "total", "totalPages" } }`
-- Error: `{ "success": false, "error": { "code": "...", "message": "...", "details": [...] } }`
-
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/v1/health` | Public | Returns server & MongoDB status (`UP` / `DOWN`) |
-| `POST` | `/api/v1/auth/register` | Public | Registers a new `Employee` (ignores any `role`/`managerId`) |
-| `POST` | `/api/v1/auth/login` | Public | Authenticates user and returns `{ token, user }` |
-| `POST` | `/api/v1/auth/logout` | Bearer JWT | Signs out authenticated user (`204` No Content) |
-| `GET` | `/api/v1/auth/me` | Bearer JWT | Returns current authenticated user profile |
-| `GET` | `/api/v1/auth/check-email` | Public | Checks email availability during registration |
-| `GET` | `/api/v1/users` | Bearer JWT (`Admin`/`HR`) | Paginated list of users |
-| `GET` | `/api/v1/users/managers` | Bearer JWT | Lists active users with `Manager` role |
-| `GET` | `/api/v1/users/delegates` | Bearer JWT (`Manager`/`HR`) | Lists active candidate users for delegation |
-| `PUT` | `/api/v1/users/:id` | Bearer JWT (`Admin`) | Updates role, reporting manager (loop-checked), or leave balance |
-| `POST` | `/api/v1/manager-change-requests` | Bearer JWT | Raises a reporting-manager change request |
-| `GET` | `/api/v1/manager-change-requests` | Bearer JWT | Lists own (Employee) or all (Admin) manager-change requests |
-| `POST` | `/api/v1/manager-change-requests/:id/decide` | Bearer JWT (`Admin`) | Approves or rejects a manager-change request and notifies both users |
-| `GET` | `/api/v1/leave-balance` | Bearer JWT | Returns user's total, pending, and available leave balance |
-| `GET` | `/api/v1/workflows` | Bearer JWT (`Admin`) | Lists workflows for all request types |
-| `GET` | `/api/v1/workflows/:id` | Bearer JWT (`Admin`) | Gets workflow detail by ID or request type |
-| `POST` | `/api/v1/workflows` | Bearer JWT (`Admin`) | Creates workflow for a request type |
-| `PUT` | `/api/v1/workflows/:id` | Bearer JWT (`Admin`) | Updates workflow steps by ID or request type |
-| `POST` | `/api/v1/requests` | Bearer JWT (`Employee`/`Manager`/`HR`) | Raises a Leave, Work From Home, or Expense Claim request |
-| `GET` | `/api/v1/requests` | Bearer JWT | Paginated, sortable, filterable list of user's requests |
-| `GET` | `/api/v1/requests/inbox` | Bearer JWT (`Manager`/`HR`) | Paginated pending requests awaiting approver (including delegated) |
-| `GET` | `/api/v1/requests/all` | Bearer JWT (`HR`/`Admin`) | Paginated organisation-wide requests with filters |
-| `GET` | `/api/v1/requests/:id` | Bearer JWT | Returns request details, audit trail, and role-aware permissions |
-| `PUT` | `/api/v1/requests/:id` | Bearer JWT | Edits and resubmits a Sent Back request from step 1 |
-| `POST` | `/api/v1/requests/:id/withdraw` | Bearer JWT | Withdraws a Pending or Sent Back request |
-| `POST` | `/api/v1/requests/:id/cancel` | Bearer JWT | Cancels approved leave before start date and restores balance |
-| `POST` | `/api/v1/requests/:id/actions` | Bearer JWT | Performs `approve`, `reject`, or `send-back` on current step |
-| `GET` | `/api/v1/requests/:id/history` | Bearer JWT | Returns immutable audit timeline for a request |
-| `GET` | `/api/v1/audit` | Bearer JWT (`HR`/`Admin`) | Paginated system-wide audit explorer |
-| `GET` | `/api/v1/delegations` | Bearer JWT (`Manager`/`HR`) | Lists delegations involving current user |
-| `POST` | `/api/v1/delegations` | Bearer JWT (`Manager`/`HR`) | Creates delegation (blocks self/circular delegation) |
-| `DELETE` | `/api/v1/delegations/:id` | Bearer JWT (`Manager`/`HR`) | Revokes an active delegation (`204` No Content) |
-| `GET` | `/api/v1/notifications` | Bearer JWT | Lists user's notifications and unread count |
-| `POST` | `/api/v1/notifications/:id/read` | Bearer JWT | Marks a notification as read |
-| `POST` | `/api/v1/notifications/read-all` | Bearer JWT | Marks all notifications as read |
-| `GET` | `/api/v1/dashboard/summary` | Bearer JWT | Returns role-adapted dashboard metrics and recent requests |
-
-## Test Coverage
-
-Run tests with coverage:
 ```bash
 cd server && npm run test:coverage
 cd client && npm run test:coverage
 ```
 
-### Server (`Jest + Supertest`)
-- **Suites**: 9 passed, 9 total (`50` tests)
-- **Coverage**: Statements `92.63%`, Branches `78.34%`, Functions `97.33%`, Lines `93.74%` (all `>= 75%`)
-
-### Client (`Jest + React Testing Library`)
-- **Suites**: 18 passed, 18 total (`39` tests)
-- **Coverage**: Statements `88.85%`, Branches `75.86%`, Functions `78.46%`, Lines `91.25%` (all `>= 75%`)
+- **Server (`Jest + Supertest`)**: 9 suites, 51 tests passed — Statements `93.03%`, Branches `77.24%`, Functions `97.85%`, Lines `94.22%`.
+- **Client (`Jest + React Testing Library`)**: 18 suites, 39 tests passed — passed all `>= 75%` global coverage thresholds, and `tsc -b && vite build` passed with 0 errors.
