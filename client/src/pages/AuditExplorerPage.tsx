@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   useListAllRequestsQuery,
@@ -6,6 +6,7 @@ import {
 } from '../features/audit/auditApi';
 import { usePagination } from '../hooks/usePagination';
 import { useFilters } from '../hooks/useFilters';
+import { useListUsersQuery } from '../features/users/usersApi';
 import { Pagination } from '../components/molecules/Pagination';
 import { FilterBar } from '../components/molecules/FilterBar';
 import { StatusBadge } from '../components/molecules/StatusBadge';
@@ -13,7 +14,7 @@ import { SkeletonLoader } from '../components/atoms/SkeletonLoader';
 import { EmptyState } from '../components/molecules/EmptyState';
 import { ErrorState } from '../components/molecules/ErrorState';
 
-const REQ_FILTERS = { type: '', status: '', startDate: '', endDate: '' };
+const REQ_FILTERS = { type: '', status: '', startDate: '', endDate: '', employeeId: '' };
 const AUDIT_FILTERS = { action: '' };
 
 export const AuditExplorerPage: React.FC = () => {
@@ -22,6 +23,18 @@ export const AuditExplorerPage: React.FC = () => {
 
   const reqFilters = useFilters(REQ_FILTERS);
   const auditFilters = useFilters(AUDIT_FILTERS);
+  const [reqSortBy, setReqSortBy] = useState<'createdAt' | 'requestNumber' | 'status' | 'type'>('createdAt');
+  const [reqSortOrder, setReqSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [auditSortBy, setAuditSortBy] = useState<'createdAt' | 'action'>('createdAt');
+  const [auditSortOrder, setAuditSortOrder] = useState<'asc' | 'desc'>('desc');
+
+  const { data: employeesData } = useListUsersQuery({
+    page: 1,
+    limit: 100,
+    role: 'Employee',
+    sortBy: 'name',
+    sortOrder: 'asc',
+  });
 
   const {
     data: allReqs,
@@ -35,7 +48,10 @@ export const AuditExplorerPage: React.FC = () => {
     status: reqFilters.filters.status || undefined,
     startDate: reqFilters.filters.startDate || undefined,
     endDate: reqFilters.filters.endDate || undefined,
+    employeeId: reqFilters.filters.employeeId || undefined,
     search: reqFilters.debouncedSearch || undefined,
+    sortBy: reqSortBy,
+    sortOrder: reqSortOrder,
   });
 
   const {
@@ -47,6 +63,9 @@ export const AuditExplorerPage: React.FC = () => {
     page: auditPag.page,
     limit: auditPag.limit,
     action: auditFilters.filters.action || undefined,
+    search: auditFilters.debouncedSearch || undefined,
+    sortBy: auditSortBy,
+    sortOrder: auditSortOrder,
   });
 
   if (reqsLoading || auditLoading) return <SkeletonLoader rows={6} />;
@@ -84,6 +103,21 @@ export const AuditExplorerPage: React.FC = () => {
               reqPag.resetPage();
             }}
             searchPlaceholder="Search reason..."
+            sort={{
+              sortBy: reqSortBy,
+              sortOrder: reqSortOrder,
+              options: [
+                { label: 'Created date', sortBy: 'createdAt' },
+                { label: 'Request number', sortBy: 'requestNumber' },
+                { label: 'Status', sortBy: 'status' },
+                { label: 'Type', sortBy: 'type' },
+              ],
+              onChange: (field, order) => {
+                setReqSortBy(field as typeof reqSortBy);
+                setReqSortOrder(order);
+                reqPag.resetPage();
+              },
+            }}
             selects={[
               {
                 key: 'type',
@@ -118,6 +152,22 @@ export const AuditExplorerPage: React.FC = () => {
                   reqPag.resetPage();
                 },
               },
+              {
+                key: 'employeeId',
+                label: 'Filter all requests by employee',
+                value: reqFilters.filters.employeeId || '',
+                options: [
+                  { label: 'All Employees', value: '' },
+                  ...(employeesData?.items || []).map((employee) => ({
+                    label: employee.name,
+                    value: employee.id,
+                  })),
+                ],
+                onChange: (value) => {
+                  reqFilters.updateFilter('employeeId', value);
+                  reqPag.resetPage();
+                },
+              },
             ]}
             showDateRange
             startDate={reqFilters.filters.startDate}
@@ -132,6 +182,8 @@ export const AuditExplorerPage: React.FC = () => {
             }}
             onReset={() => {
               reqFilters.resetFilters();
+              setReqSortBy('createdAt');
+              setReqSortOrder('desc');
               reqPag.resetPage();
             }}
           />
@@ -164,7 +216,7 @@ export const AuditExplorerPage: React.FC = () => {
                     <td>
                       {r.type === 'Expense Claim'
                         ? `${r.category} — ₹${r.amount}`
-                        : `${r.days ?? 1} day(s) — ${r.reason}`}
+                        : `${r.days == null ? '—' : `${r.days} day(s)`} — ${r.reason}`}
                     </td>
                     <td>
                       <StatusBadge status={r.status} />
@@ -189,8 +241,24 @@ export const AuditExplorerPage: React.FC = () => {
           <h2>System Audit Explorer</h2>
           <FilterBar
             search={auditFilters.search}
-            onSearchChange={auditFilters.setSearch}
-            searchPlaceholder="Filter visible..."
+            onSearchChange={(value) => {
+              auditFilters.setSearch(value);
+              auditPag.resetPage();
+            }}
+            searchPlaceholder="Search audit comments..."
+            sort={{
+              sortBy: auditSortBy,
+              sortOrder: auditSortOrder,
+              options: [
+                { label: 'Created date', sortBy: 'createdAt' },
+                { label: 'Action', sortBy: 'action' },
+              ],
+              onChange: (field, order) => {
+                setAuditSortBy(field as typeof auditSortBy);
+                setAuditSortOrder(order);
+                auditPag.resetPage();
+              },
+            }}
             selects={[
               {
                 key: 'action',
@@ -215,6 +283,8 @@ export const AuditExplorerPage: React.FC = () => {
             ]}
             onReset={() => {
               auditFilters.resetFilters();
+              setAuditSortBy('createdAt');
+              setAuditSortOrder('desc');
               auditPag.resetPage();
             }}
           />

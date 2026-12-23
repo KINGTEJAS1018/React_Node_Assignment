@@ -40,7 +40,7 @@ export const RecentRequestsList: React.FC<RecentRequestsListProps> = ({
                   <td>
                     {r.type === 'Expense Claim'
                       ? `${r.category} — ₹${r.amount}`
-                      : `${r.days ?? 1} day(s) — ${r.reason}`}
+                      : `${r.days == null ? '—' : `${r.days} day(s)`} — ${r.reason}`}
                   </td>
                   <td>
                     <StatusBadge status={r.status} />

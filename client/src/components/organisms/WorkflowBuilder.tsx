@@ -15,6 +15,12 @@ interface WorkflowBuilderProps {
   onSave: (steps: WorkflowStep[]) => void;
 }
 
+type TimeoutUnit = 'minutes' | 'hours';
+
+function timeoutUnitFor(minutes: number): TimeoutUnit {
+  return minutes >= 60 && minutes % 60 === 0 ? 'hours' : 'minutes';
+}
+
 function emptyStep(): WorkflowStep {
   return {
     approverType: 'ReportingManager',
@@ -33,17 +39,24 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
   const [steps, setSteps] = useState<WorkflowStep[]>(
     initialSteps.length ? initialSteps : [emptyStep()]
   );
+  const [timeoutUnits, setTimeoutUnits] = useState<TimeoutUnit[]>(
+    (initialSteps.length ? initialSteps : [emptyStep()]).map((step) =>
+      timeoutUnitFor(step.escalationTimeoutMinutes)
+    )
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setSteps(initialSteps.length ? initialSteps : [emptyStep()]);
+    const nextSteps = initialSteps.length ? initialSteps : [emptyStep()];
+    setSteps(nextSteps);
+    setTimeoutUnits(nextSteps.map((step) => timeoutUnitFor(step.escalationTimeoutMinutes)));
     setError(null);
   }, [requestType, initialSteps]);
 
   function validateSteps(list: WorkflowStep[]): string | null {
     if (list.length === 0) return 'At least one approval step is required.';
     for (const step of list) {
-      if (step.escalationTimeoutMinutes < 1) {
+      if (!Number.isInteger(step.escalationTimeoutMinutes) || step.escalationTimeoutMinutes < 1) {
         return 'Escalation timeout must be at least 1 minute.';
       }
       if (step.approverType === 'Role' && !step.approverRole) {
@@ -57,22 +70,37 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
   const displayError = error || validationError;
 
   function updateStep(index: number, patch: Partial<WorkflowStep>) {
+    setError(null);
     setSteps((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
+  }
+
+  function updateTimeoutUnit(index: number, unit: TimeoutUnit) {
+    setError(null);
+    setTimeoutUnits((prev) => prev.map((value, i) => (i === index ? unit : value)));
   }
 
   function moveStep(index: number, delta: number) {
     const target = index + delta;
     if (target < 0 || target >= steps.length) return;
+    setError(null);
     setSteps((prev) => {
       const copy = [...prev];
       const [item] = copy.splice(index, 1);
       copy.splice(target, 0, item);
       return copy;
     });
+    setTimeoutUnits((prev) => {
+      const copy = [...prev];
+      const [unit] = copy.splice(index, 1);
+      copy.splice(target, 0, unit);
+      return copy;
+    });
   }
 
   function removeStep(index: number) {
+    setError(null);
     setSteps((prev) => prev.filter((_, i) => i !== index));
+    setTimeoutUnits((prev) => prev.filter((_, i) => i !== index));
   }
 
   function handleSave(e: React.FormEvent) {
@@ -93,7 +121,11 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
         <Button
           type="button"
           variant="secondary"
-          onClick={() => setSteps((prev) => [...prev, emptyStep()])}
+          onClick={() => {
+            setError(null);
+            setSteps((prev) => [...prev, emptyStep()]);
+            setTimeoutUnits((prev) => [...prev, timeoutUnitFor(emptyStep().escalationTimeoutMinutes)]);
+          }}
         >
           + Add Step
         </Button>
@@ -185,18 +217,37 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({
               <label className="form-label" htmlFor={`timeout-${idx}`}>
                 Timeout (minutes)
               </label>
-              <input
-                id={`timeout-${idx}`}
-                type="number"
-                min={1}
-                className="form-input"
-                value={step.escalationTimeoutMinutes}
-                onChange={(e) =>
-                  updateStep(idx, {
-                    escalationTimeoutMinutes: Number(e.target.value) || 0,
-                  })
-                }
-              />
+              <div className="pagination-controls">
+                <input
+                  id={`timeout-${idx}`}
+                  type="number"
+                  min={timeoutUnits[idx] === 'hours' ? 1 / 60 : 1}
+                  step={timeoutUnits[idx] === 'hours' ? 'any' : 1}
+                  className="form-input"
+                  value={step.escalationTimeoutMinutes / (timeoutUnits[idx] === 'hours' ? 60 : 1)}
+                  onChange={(e) =>
+                    updateStep(idx, {
+                      escalationTimeoutMinutes:
+                        (Number(e.target.value) || 0) * (timeoutUnits[idx] === 'hours' ? 60 : 1),
+                    })
+                  }
+                />
+                <div className="form-field">
+                  <label className="form-label" htmlFor={`timeout-unit-${idx}`}>
+                    Entry Unit
+                  </label>
+                  <select
+                    id={`timeout-unit-${idx}`}
+                    className="form-input"
+                    value={timeoutUnits[idx]}
+                    onChange={(e) => updateTimeoutUnit(idx, e.target.value as TimeoutUnit)}
+                  >
+                    <option value="minutes">Minutes</option>
+                    <option value="hours">Hours</option>
+                  </select>
+                  <span className="page-meta">Value is entered in the selected unit and saved in minutes.</span>
+                </div>
+              </div>
             </div>
           </div>
 

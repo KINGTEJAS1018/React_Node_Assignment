@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useGetInboxQuery } from '../features/requests/requestsApi';
 import { usePagination } from '../hooks/usePagination';
@@ -17,12 +17,16 @@ export const InboxPage: React.FC = () => {
   const { page, limit, setPage, resetPage } = usePagination(1, 10);
   const { search, debouncedSearch, setSearch, filters, updateFilter, resetFilters } =
     useFilters(INITIAL_FILTERS);
+  const [sortBy, setSortBy] = useState<'createdAt' | 'requestNumber' | 'type'>('createdAt');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const { data, isLoading, isError, refetch } = useGetInboxQuery({
     page,
     limit,
     type: filters.type || undefined,
     search: debouncedSearch || undefined,
+    sortBy,
+    sortOrder,
   });
 
   if (isLoading) return <SkeletonLoader rows={5} />;
@@ -52,6 +56,20 @@ export const InboxPage: React.FC = () => {
               resetPage();
             }}
             searchPlaceholder="Search reason or category..."
+            sort={{
+              sortBy,
+              sortOrder,
+              options: [
+                { label: 'Created date', sortBy: 'createdAt' },
+                { label: 'Request number', sortBy: 'requestNumber' },
+                { label: 'Type', sortBy: 'type' },
+              ],
+              onChange: (field, order) => {
+                setSortBy(field as typeof sortBy);
+                setSortOrder(order);
+                resetPage();
+              },
+            }}
             selects={[
               {
                 key: 'type',
@@ -71,6 +89,8 @@ export const InboxPage: React.FC = () => {
             ]}
             onReset={() => {
               resetFilters();
+              setSortBy('createdAt');
+              setSortOrder('desc');
               resetPage();
             }}
           />
@@ -104,7 +124,7 @@ export const InboxPage: React.FC = () => {
                     <td>
                       {req.type === 'Expense Claim'
                         ? `${req.category} — ₹${req.amount}`
-                        : `${req.days} day(s) — ${req.reason}`}
+                        : `${req.days == null ? '—' : `${req.days} day(s)`} — ${req.reason}`}
                     </td>
                     <td>
                       Step {req.currentStepIndex + 1} of {req.steps.length}

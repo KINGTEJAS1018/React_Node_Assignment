@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { VALIDATION_MESSAGES } from '../../utils/validation';
+import { mapServerFieldErrors, VALIDATION_MESSAGES } from '../../utils/validation';
 import { Button } from '../atoms/Button';
 
 interface CommentModalProps {
   title: string;
   isOpen: boolean;
   isSubmitting: boolean;
-  onConfirm: (comment: string) => void;
+  onConfirm: (comment: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -24,15 +24,19 @@ export const CommentModal: React.FC<CommentModalProps> = ({
 
   const isValid = comment.trim().length > 0;
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!isValid) {
       setError(VALIDATION_MESSAGES.COMMENT_REQUIRED);
       return;
     }
     setError(null);
-    onConfirm(comment.trim());
-    setComment('');
+    try {
+      await onConfirm(comment.trim());
+      setComment('');
+    } catch (err) {
+      setError(mapServerFieldErrors(err, ['comment'] as const).comment || null);
+    }
   }
 
   return (

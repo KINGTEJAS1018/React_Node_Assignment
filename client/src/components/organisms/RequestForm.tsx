@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { RequestType } from '../../types/workflow.types';
 import { CreateRequestPayload, LeaveType } from '../../types/request.types';
-import { VALIDATION_MESSAGES, validateReason } from '../../utils/validation';
+import { mapServerFieldErrors, RequestFormField, validateRequestFields } from '../../utils/validation';
 import { FormField } from '../molecules/FormField';
 import { Button } from '../atoms/Button';
 
@@ -26,7 +26,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
   const [category, setCategory] = useState('');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Partial<Record<RequestFormField, string>>>({});
 
   if (!hasManager) {
     return (
@@ -43,28 +43,22 @@ export const RequestForm: React.FC<RequestFormProps> = ({
     );
   }
 
-  function getFieldErrors(): Record<string, string> {
-    const next: Record<string, string> = {};
-    if (type === 'Leave' || type === 'Work From Home') {
-      if (!startDate) next.startDate = VALIDATION_MESSAGES.START_DATE_REQUIRED;
-      if (!endDate) next.endDate = VALIDATION_MESSAGES.END_DATE_REQUIRED;
-      if (startDate && endDate && endDate < startDate) {
-        next.endDate = VALIDATION_MESSAGES.END_BEFORE_START;
-      }
-    }
-    if (type === 'Expense Claim') {
-      if (!expenseDate) next.expenseDate = VALIDATION_MESSAGES.EXPENSE_DATE_REQUIRED;
-      if (category.trim().length < 2) next.category = VALIDATION_MESSAGES.CATEGORY_REQUIRED;
-      if (!amount || Number(amount) <= 0) next.amount = VALIDATION_MESSAGES.AMOUNT_POSITIVE;
-    }
-    const reasonErr = validateReason(reason);
-    if (reasonErr) next.reason = reasonErr;
-    return next;
+  function getFieldErrors(): Partial<Record<RequestFormField, string>> {
+    return validateRequestFields({
+      type,
+      leaveType: type === 'Leave' ? leaveType : undefined,
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+      expenseDate: expenseDate || undefined,
+      category: category || undefined,
+      amount: amount ? Number(amount) : undefined,
+      reason,
+    });
   }
 
   const isFormValid = Object.keys(getFieldErrors()).length === 0;
 
-  function validateField(field: string) {
+  function validateField(field: RequestFormField) {
     const all = getFieldErrors();
     setErrors((prev) => {
       const next = { ...prev };
@@ -114,14 +108,10 @@ export const RequestForm: React.FC<RequestFormProps> = ({
       setAmount('');
       setErrors({});
     } catch (err) {
-      const details = (err as { data?: { error?: { details?: Array<{ field: string; message: string }> } } })?.data?.error?.details;
-      if (details) {
-        const fieldErrors: Record<string, string> = {};
-        details.forEach((d) => {
-          fieldErrors[d.field] = d.message;
-        });
-        setErrors((prev) => ({ ...prev, ...fieldErrors }));
-      }
+      const fieldErrors = mapServerFieldErrors(err, [
+        'leaveType', 'startDate', 'endDate', 'expenseDate', 'category', 'amount', 'reason',
+      ] as const);
+      setErrors((prev) => ({ ...prev, ...fieldErrors }));
     }
   }
 
@@ -163,6 +153,7 @@ export const RequestForm: React.FC<RequestFormProps> = ({
             <option value="Annual">Annual</option>
             <option value="Sick">Sick</option>
           </select>
+          {errors.leaveType && <div className="form-error" role="alert">{errors.leaveType}</div>}
         </div>
       )}
 

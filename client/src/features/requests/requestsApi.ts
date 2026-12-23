@@ -54,12 +54,12 @@ export const requestsApi = baseApi.injectEndpoints({
     createRequest: builder.mutation<RequestItem, CreateRequestPayload>({
       query: (body) => ({ url: '/requests', method: 'POST', body }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
-      invalidatesTags: ['Requests', 'Inbox'],
+      invalidatesTags: ['Requests', 'Inbox', 'Notifications'],
     }),
     withdrawRequest: builder.mutation<RequestItem, string>({
       query: (id) => ({ url: `/requests/${id}/withdraw`, method: 'POST' }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
-      invalidatesTags: ['Requests', 'Inbox'],
+      invalidatesTags: ['Requests', 'Inbox', 'Notifications'],
     }),
     approveRequest: builder.mutation<RequestItem, { id: string; version?: number }>({
       query: ({ id, version }) => ({
@@ -68,7 +68,7 @@ export const requestsApi = baseApi.injectEndpoints({
         body: { action: 'approve', version },
       }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
-      invalidatesTags: ['Requests', 'Inbox'],
+      invalidatesTags: ['Requests', 'Inbox', 'Notifications'],
     }),
     rejectRequest: builder.mutation<
       RequestItem,
@@ -80,7 +80,7 @@ export const requestsApi = baseApi.injectEndpoints({
         body: { action: 'reject', comment, version },
       }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
-      invalidatesTags: ['Requests', 'Inbox'],
+      invalidatesTags: ['Requests', 'Inbox', 'Notifications'],
     }),
     sendBackRequest: builder.mutation<
       RequestItem,
@@ -92,7 +92,7 @@ export const requestsApi = baseApi.injectEndpoints({
         body: { action: 'send-back', comment, version },
       }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
-      invalidatesTags: ['Requests', 'Inbox'],
+      invalidatesTags: ['Requests', 'Inbox', 'Notifications'],
     }),
     resubmitRequest: builder.mutation<
       RequestItem,
@@ -104,7 +104,7 @@ export const requestsApi = baseApi.injectEndpoints({
         body: { ...payload, version },
       }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
-      invalidatesTags: ['Requests', 'Inbox'],
+      invalidatesTags: ['Requests', 'Inbox', 'Notifications'],
     }),
     cancelRequest: builder.mutation<RequestItem, { id: string; version?: number }>({
       query: ({ id, version }) => ({
@@ -113,7 +113,7 @@ export const requestsApi = baseApi.injectEndpoints({
         body: { version },
       }),
       transformResponse: (res: ApiSuccessResponse<RequestItem>) => res.data,
-      invalidatesTags: ['Requests', 'Inbox'],
+      invalidatesTags: ['Requests', 'Inbox', 'Notifications'],
     }),
   }),
 });

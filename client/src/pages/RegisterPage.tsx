@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '../app/hooks';
 import {
@@ -6,12 +6,12 @@ import {
   useRegisterMutation,
 } from '../features/auth/authApi';
 import { setCredentials } from '../features/auth/authSlice';
-import { ApiErrorResponse } from '../types/api.types';
 import {
   validateConfirmPassword,
   validateEmail,
   validateName,
   validatePassword,
+  mapServerFieldErrors,
 } from '../utils/validation';
 import { FormField } from '../components/molecules/FormField';
 import { PasswordField } from '../components/molecules/PasswordField';
@@ -23,6 +23,9 @@ export const RegisterPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [emailAvailable, setEmailAvailable] = useState(true);
+  const emailRef = useRef(email);
+  const emailCheckId = useRef(0);
+  const activeEmailCheck = useRef<{ abort?: () => void } | null>(null);
   const [errors, setErrors] = useState<{
     name?: string;
     email?: string;
@@ -36,6 +39,12 @@ export const RegisterPage: React.FC = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
+  useEffect(() => () => {
+    emailCheckId.current += 1;
+    activeEmailCheck.current?.abort?.();
+    activeEmailCheck.current = null;
+  }, []);
+
   const isFormValid =
     !validateName(name) &&
     !validateEmail(email) &&
@@ -45,20 +54,35 @@ export const RegisterPage: React.FC = () => {
     !isCheckingEmail;
 
   async function handleEmailBlur() {
-    const syncError = validateEmail(email);
+    const checkedEmail = emailRef.current.trim();
+    const syncError = validateEmail(checkedEmail);
     if (syncError) {
       setErrors((prev) => ({ ...prev, email: syncError }));
       return;
     }
+
+    activeEmailCheck.current?.abort?.();
+    const requestId = ++emailCheckId.current;
+    const request = triggerCheckEmail(checkedEmail);
+    activeEmailCheck.current = { abort: request.abort };
     try {
-      const res = await triggerCheckEmail(email.trim()).unwrap();
+      const res = await request.unwrap();
+      if (
+        requestId !== emailCheckId.current ||
+        emailRef.current.trim() !== checkedEmail
+      ) return;
       setEmailAvailable(res.available);
       setErrors((prev) => ({
         ...prev,
         email: res.available ? undefined : 'Email is already registered',
       }));
     } catch {
-      setEmailAvailable(true);
+      if (
+        requestId === emailCheckId.current &&
+        emailRef.current.trim() === checkedEmail
+      ) setEmailAvailable(true);
+    } finally {
+      if (requestId === emailCheckId.current) activeEmailCheck.current = null;
     }
   }
 
@@ -91,21 +115,10 @@ export const RegisterPage: React.FC = () => {
       dispatch(setCredentials(result));
       navigate('/');
     } catch (err) {
-      const details = (err as { data?: ApiErrorResponse })?.data?.error?.details;
-      if (details) {
-        const fieldErrors: {
-          name?: string;
-          email?: string;
-          password?: string;
-          confirmPassword?: string;
-        } = {};
-        details.forEach((d) => {
-          if (d.field === 'name') fieldErrors.name = d.message;
-          if (d.field === 'email') fieldErrors.email = d.message;
-          if (d.field === 'password') fieldErrors.password = d.message;
-        });
-        setErrors((prev) => ({ ...prev, ...fieldErrors }));
-      }
+      setErrors((prev) => ({
+        ...prev,
+        ...mapServerFieldErrors(err, ['name', 'email', 'password'] as const),
+      }));
     }
   }
 
@@ -129,8 +142,14 @@ export const RegisterPage: React.FC = () => {
           type="email"
           value={email}
           onChange={(e) => {
-            setEmail(e.target.value);
+            const nextEmail = e.target.value;
+            emailRef.current = nextEmail;
+            emailCheckId.current += 1;
+            activeEmailCheck.current?.abort?.();
+            activeEmailCheck.current = null;
+            setEmail(nextEmail);
             setEmailAvailable(true);
+            setErrors((prev) => ({ ...prev, email: undefined }));
           }}
           onBlur={handleEmailBlur}
           error={errors.email}

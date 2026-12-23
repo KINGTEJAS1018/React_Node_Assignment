@@ -70,8 +70,8 @@ export const RequestsPage: React.FC = () => {
       dispatch(
         showToast({ type: 'success', message: `Request #${created.requestNumber} raised` })
       );
-    } catch {
-      // Handled globally
+    } catch (err) {
+      throw err;
     }
   }
 
@@ -93,8 +93,8 @@ export const RequestsPage: React.FC = () => {
       dispatch(
         showToast({ type: 'success', message: 'Manager change request submitted' })
       );
-    } catch {
-      // Handled globally
+    } catch (err) {
+      throw err;
     }
   }
 
@@ -235,7 +235,7 @@ export const RequestsPage: React.FC = () => {
                             Details
                           </Button>
                         </Link>
-                        {req.status === 'Pending' && (
+                        {(req.status === 'Pending' || req.status === 'Sent Back') && (
                           <Button
                             type="button"
                             variant="secondary"

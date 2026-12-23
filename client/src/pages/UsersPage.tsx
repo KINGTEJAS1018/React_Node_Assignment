@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   useDecideManagerRequestMutation,
   useListManagerRequestsQuery,
+  useListManagersQuery,
   useListUsersQuery,
   useUpdateUserMutation,
 } from '../features/users/usersApi';
@@ -20,12 +21,15 @@ import { ErrorState } from '../components/molecules/ErrorState';
 import { Badge } from '../components/atoms/Badge';
 import { Button } from '../components/atoms/Button';
 
-const INITIAL_FILTERS = {};
+const INITIAL_FILTERS = { role: '' };
 
 export const UsersPage: React.FC = () => {
   const { page, limit, setPage, resetPage } = usePagination(1, 10);
-  const { search, debouncedSearch, setSearch, resetFilters } =
+  const { search, debouncedSearch, setSearch, filters, updateFilter, resetFilters } =
     useFilters(INITIAL_FILTERS);
+  const managerRequestsPag = usePagination(1, 10);
+  const [sortBy, setSortBy] = useState<'name' | 'email' | 'role' | 'leaveBalance' | 'createdAt'>('createdAt');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
   const [rejectComments, setRejectComments] = useState<Record<string, string>>({});
 
@@ -33,10 +37,24 @@ export const UsersPage: React.FC = () => {
     page,
     limit,
     search: debouncedSearch || undefined,
+    role: (filters.role || undefined) as UserRole | undefined,
+    sortBy,
+    sortOrder,
   });
-  const { data: mgrReqData } = useListManagerRequestsQuery({
-    page: 1,
-    limit: 20,
+  const {
+    data: managerOptions,
+    isLoading: managersLoading,
+    isError: managersError,
+    refetch: refetchManagers,
+  } = useListManagersQuery();
+  const {
+    data: mgrReqData,
+    isLoading: managerRequestsLoading,
+    isError: managerRequestsError,
+    refetch: refetchManagerRequests,
+  } = useListManagerRequestsQuery({
+    page: managerRequestsPag.page,
+    limit: managerRequestsPag.limit,
     status: 'Pending',
   });
   const [updateUser, { isLoading: isUpdating }] = useUpdateUserMutation();
@@ -96,8 +114,12 @@ export const UsersPage: React.FC = () => {
 
       {editingUser && (
         <UserEditForm
+          key={editingUser.id}
           user={editingUser}
-          allUsers={users}
+          allUsers={managerOptions || []}
+          managersLoading={managersLoading}
+          managersError={managersError}
+          onRetryManagers={refetchManagers}
           isSaving={isUpdating}
           onSave={handleSaveUser}
           onCancel={() => setEditingUser(null)}
@@ -114,8 +136,42 @@ export const UsersPage: React.FC = () => {
               resetPage();
             }}
             searchPlaceholder="Search name or email..."
+            sort={{
+              sortBy,
+              sortOrder,
+              options: [
+                { label: 'Name', sortBy: 'name' },
+                { label: 'Email', sortBy: 'email' },
+                { label: 'Role', sortBy: 'role' },
+                { label: 'Leave balance', sortBy: 'leaveBalance' },
+                { label: 'Created date', sortBy: 'createdAt' },
+              ],
+              onChange: (field, order) => {
+                setSortBy(field as typeof sortBy);
+                setSortOrder(order);
+                resetPage();
+              },
+            }}
+            selects={[{
+              key: 'role',
+              label: 'Filter users by role',
+              value: filters.role,
+              options: [
+                { label: 'All Roles', value: '' },
+                { label: 'Employee', value: 'Employee' },
+                { label: 'Manager', value: 'Manager' },
+                { label: 'HR', value: 'HR' },
+                { label: 'Admin', value: 'Admin' },
+              ],
+              onChange: (value) => {
+                updateFilter('role', value);
+                resetPage();
+              },
+            }]}
             onReset={() => {
               resetFilters();
+              setSortBy('createdAt');
+              setSortOrder('desc');
               resetPage();
             }}
           />
@@ -168,8 +224,12 @@ export const UsersPage: React.FC = () => {
       </div>
 
       <div className="card">
-        <h2>Pending Manager Change Requests ({pendingManagerReqs.length})</h2>
-        {pendingManagerReqs.length === 0 ? (
+        <h2>Pending Manager Change Requests ({mgrReqData?.pagination?.total ?? 0})</h2>
+        {managerRequestsLoading ? (
+          <SkeletonLoader rows={2} />
+        ) : managerRequestsError ? (
+          <ErrorState message="Failed to load manager requests." onRetry={refetchManagerRequests} />
+        ) : pendingManagerReqs.length === 0 ? (
           <EmptyState
             title="No pending requests"
             message="All manager-change requests have been reviewed."
@@ -215,6 +275,12 @@ export const UsersPage: React.FC = () => {
               </div>
             ))}
           </div>
+        )}
+        {!managerRequestsLoading && !managerRequestsError && mgrReqData?.pagination && (
+          <Pagination
+            pagination={mgrReqData.pagination}
+            onPageChange={managerRequestsPag.setPage}
+          />
         )}
       </div>
     </section>

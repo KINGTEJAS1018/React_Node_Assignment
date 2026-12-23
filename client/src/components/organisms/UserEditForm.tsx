@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { UserRole } from '../../types/auth.types';
-import { AdminUser } from '../../types/user.types';
+import { AdminUser, ManagerOption } from '../../types/user.types';
 import { Button } from '../atoms/Button';
 
 interface UserEditFormProps {
   user: AdminUser;
-  allUsers: AdminUser[];
+  allUsers: Array<AdminUser | ManagerOption>;
   isSaving: boolean;
+  managersLoading?: boolean;
+  managersError?: boolean;
+  onRetryManagers?: () => void;
   onSave: (patch: {
     id: string;
     role: UserRole;
@@ -20,6 +23,9 @@ export const UserEditForm: React.FC<UserEditFormProps> = ({
   user,
   allUsers,
   isSaving,
+  managersLoading = false,
+  managersError = false,
+  onRetryManagers,
   onSave,
   onCancel,
 }) => {
@@ -66,18 +72,30 @@ export const UserEditForm: React.FC<UserEditFormProps> = ({
             id="edit-manager"
             className="form-input"
             value={managerId}
+            disabled={managersLoading || managersError}
             onChange={(e) => setManagerId(e.target.value)}
           >
             <option value="">None</option>
             {allUsers
-              .filter((u) => u.id !== user.id)
+              .filter((u) => u.id !== user.id && (!('role' in u) || u.role === 'Manager'))
               .map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.name} ({u.role})
+                  {u.name}{'role' in u ? ` (${u.role})` : ''}
                 </option>
               ))}
           </select>
         </div>
+        {managersLoading && <p role="status">Loading managers...</p>}
+        {managersError && (
+          <div role="alert">
+            <span>Failed to load managers.</span>{' '}
+            {onRetryManagers && (
+              <Button type="button" variant="secondary" onClick={onRetryManagers}>
+                Retry managers
+              </Button>
+            )}
+          </div>
+        )}
 
         <div className="form-field">
           <label className="form-label" htmlFor="edit-balance">

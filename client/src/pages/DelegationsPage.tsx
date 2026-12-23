@@ -32,8 +32,8 @@ export const DelegationsPage: React.FC = () => {
     try {
       await createDelegation(payload).unwrap();
       dispatch(showToast({ type: 'success', message: 'Delegation created' }));
-    } catch {
-      // Handled globally
+    } catch (err) {
+      throw err;
     }
   }
 

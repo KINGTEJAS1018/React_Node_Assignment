@@ -8,7 +8,9 @@ import { Button } from '../atoms/Button';
 
 export const NotificationBell: React.FC = () => {
   const [open, setOpen] = useState(false);
-  const { data } = useListNotificationsQuery();
+  const { data, isLoading, isError, refetch } = useListNotificationsQuery(undefined, {
+    pollingInterval: 30000,
+  });
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead] = useMarkAllNotificationsReadMutation();
 
@@ -44,7 +46,14 @@ export const NotificationBell: React.FC = () => {
               </Button>
             )}
           </div>
-          {items.length === 0 ? (
+          {isLoading ? (
+            <p className="page-meta" role="status">Loading notifications...</p>
+          ) : isError ? (
+            <div role="alert">
+              <p className="page-meta">Failed to load notifications.</p>
+              <Button type="button" variant="secondary" onClick={refetch}>Retry</Button>
+            </div>
+          ) : items.length === 0 ? (
             <p className="page-meta">No notifications.</p>
           ) : (
             <div className="stack" style={{ gap: '0.5rem' }}>

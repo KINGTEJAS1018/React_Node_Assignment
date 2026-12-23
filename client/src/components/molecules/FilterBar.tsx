@@ -14,11 +14,24 @@ export interface FilterSelectConfig {
   onChange: (value: string) => void;
 }
 
+export interface FilterSortOption {
+  label: string;
+  sortBy: string;
+}
+
+export interface FilterSortConfig {
+  sortBy: string;
+  sortOrder: 'asc' | 'desc';
+  options: FilterSortOption[];
+  onChange: (sortBy: string, sortOrder: 'asc' | 'desc') => void;
+}
+
 interface FilterBarProps {
   search: string;
   onSearchChange: (value: string) => void;
   searchPlaceholder?: string;
   selects?: FilterSelectConfig[];
+  sort?: FilterSortConfig;
   showDateRange?: boolean;
   startDate?: string;
   endDate?: string;
@@ -32,6 +45,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   onSearchChange,
   searchPlaceholder = 'Search...',
   selects = [],
+  sort,
   showDateRange = false,
   startDate = '',
   endDate = '',
@@ -63,6 +77,30 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           ))}
         </select>
       ))}
+      {sort && (
+        <>
+          <select
+            aria-label="Sort by"
+            className="form-input"
+            value={sort.sortBy}
+            onChange={(e) => sort.onChange(e.target.value, sort.sortOrder)}
+          >
+            {sort.options.map((option) => (
+              <option key={option.sortBy} value={option.sortBy}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <Button
+            type="button"
+            variant="secondary"
+            aria-label={sort.sortOrder === 'asc' ? 'Sort descending' : 'Sort ascending'}
+            onClick={() => sort.onChange(sort.sortBy, sort.sortOrder === 'asc' ? 'desc' : 'asc')}
+          >
+            {sort.sortOrder === 'asc' ? '↑' : '↓'}
+          </Button>
+        </>
+      )}
       {showDateRange && (
         <>
           <input

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ManagerOption } from '../../types/user.types';
-import { VALIDATION_MESSAGES, validateReason } from '../../utils/validation';
+import { mapServerFieldErrors, VALIDATION_MESSAGES, validateReason } from '../../utils/validation';
 import { FormField } from '../molecules/FormField';
 import { Button } from '../atoms/Button';
 
@@ -48,10 +48,17 @@ export const ManagerRequestForm: React.FC<ManagerRequestFormProps> = ({
     setErrors(next);
     if (next.requestedManagerId || next.reason) return;
 
-    await onSubmit({ requestedManagerId, reason: reason.trim() });
-    setRequestedManagerId('');
-    setReason('');
-    setErrors({});
+    try {
+      await onSubmit({ requestedManagerId, reason: reason.trim() });
+      setRequestedManagerId('');
+      setReason('');
+      setErrors({});
+    } catch (err) {
+      setErrors((prev) => ({
+        ...prev,
+        ...mapServerFieldErrors(err, ['requestedManagerId', 'reason'] as const),
+      }));
+    }
   }
 
   return (

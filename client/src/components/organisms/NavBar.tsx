@@ -120,7 +120,7 @@ export const NavBar: React.FC<NavBarProps> = ({ user, onLogout }) => {
             </Button>
           </>
         ) : (
-          <div className="navbar-links">
+          <div className="navbar-auth-links">
             <NavLink to="/login" className="navbar-link" onClick={() => setMenuOpen(false)}>
               Login
             </NavLink>

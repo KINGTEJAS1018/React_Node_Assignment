@@ -35,7 +35,19 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+button,
+input:not([type='hidden']),
+select,
+textarea {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--primary);
   text-decoration: none;
 }
@@ -99,7 +111,16 @@ a:hover {
   gap: 1rem;
 }
 
+.navbar-auth-links {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
 .navbar-link {
+  min-width: 44px;
+  min-height: 44px;
   color: var(--muted);
   font-size: 0.875rem;
   font-weight: 500;
@@ -224,6 +245,8 @@ a:hover {
 }
 
 .btn {
+  min-width: 44px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -272,6 +295,8 @@ a:hover {
 }
 
 .form-input {
+  min-width: 44px;
+  min-height: 44px;
   width: 100%;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border);
@@ -623,6 +648,8 @@ a:hover {
 }
 
 .password-toggle {
+  min-width: 44px;
+  min-height: 44px;
   position: absolute;
   right: 0.5rem;
   background: none;
@@ -655,9 +682,12 @@ a:hover {
 }
 
 @media (max-width: 767px) {
-  .btn,
-  .form-input,
+  button,
+  input:not([type='hidden']),
+  select,
+  textarea,
   .bell-button {
+    min-width: 44px;
     min-height: 44px;
   }
 
@@ -673,9 +703,26 @@ a:hover {
     align-items: flex-start;
   }
 
+  .navbar-auth-links {
+    flex-direction: column;
+  }
+
+  .navbar-auth-links .navbar-link {
+    width: 100%;
+  }
+
+  .modal-backdrop {
+    padding: 0;
+    align-items: stretch;
+  }
+
   .modal-card {
-    max-width: 100%;
+    width: 100vw;
+    max-width: none;
     height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
     border-radius: 0;
   }
 

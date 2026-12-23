@@ -2,14 +2,13 @@ import React, { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { dismissToast, ToastItem as ToastData } from '../../features/ui/uiSlice';
 
-const ToastItem: React.FC<{
-  toast: ToastData;
-  onDismiss: (id: string) => void;
-}> = ({ toast, onDismiss }) => {
+const ToastItem: React.FC<{ toast: ToastData }> = ({ toast }) => {
+  const dispatch = useAppDispatch();
+
   useEffect(() => {
-    const timer = setTimeout(() => onDismiss(toast.id), 5000);
+    const timer = setTimeout(() => dispatch(dismissToast(toast.id)), 5000);
     return () => clearTimeout(timer);
-  }, [toast.id, onDismiss]);
+  }, [dispatch, toast.id]);
 
   return (
     <div className={`toast toast-${toast.type}`} role="alert">
@@ -17,7 +16,7 @@ const ToastItem: React.FC<{
       <button
         type="button"
         aria-label="Dismiss"
-        onClick={() => onDismiss(toast.id)}
+        onClick={() => dispatch(dismissToast(toast.id))}
         style={{ background: 'none', border: 'none', cursor: 'pointer' }}
       >
         ✕
@@ -28,18 +27,12 @@ const ToastItem: React.FC<{
 
 export const ToastContainer: React.FC = () => {
   const toasts = useAppSelector((state) => state.ui.toasts);
-  const dispatch = useAppDispatch();
-
   if (toasts.length === 0) return null;
 
   return (
     <div className="toast-container" aria-live="polite">
       {toasts.map((toast) => (
-        <ToastItem
-          key={toast.id}
-          toast={toast}
-          onDismiss={(id) => dispatch(dismissToast(id))}
-        />
+        <ToastItem key={toast.id} toast={toast} />
       ))}
     </div>
   );

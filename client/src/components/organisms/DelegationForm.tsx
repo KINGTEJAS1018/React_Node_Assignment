@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { DelegateCandidate } from '../../types/delegation.types';
-import { VALIDATION_MESSAGES } from '../../utils/validation';
+import { mapServerFieldErrors, VALIDATION_MESSAGES } from '../../utils/validation';
 import { FormField } from '../molecules/FormField';
 import { Button } from '../atoms/Button';
 
@@ -44,11 +44,18 @@ export const DelegationForm: React.FC<DelegationFormProps> = ({
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    await onSubmit({ delegateId, startDate, endDate });
-    setDelegateId('');
-    setStartDate('');
-    setEndDate('');
-    setErrors({});
+    try {
+      await onSubmit({ delegateId, startDate, endDate });
+      setDelegateId('');
+      setStartDate('');
+      setEndDate('');
+      setErrors({});
+    } catch (err) {
+      setErrors((prev) => ({
+        ...prev,
+        ...mapServerFieldErrors(err, ['delegateId', 'startDate', 'endDate'] as const),
+      }));
+    }
   }
 
   return (

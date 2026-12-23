@@ -11,7 +11,14 @@ export const usersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     listUsers: builder.query<
       { items: AdminUser[]; pagination: PaginationMeta },
-      { page?: number; limit?: number; search?: string; sortBy?: string; sortOrder?: 'asc' | 'desc' }
+      {
+        page?: number;
+        limit?: number;
+        search?: string;
+        role?: UserRole;
+        sortBy?: 'name' | 'email' | 'role' | 'leaveBalance' | 'createdAt';
+        sortOrder?: 'asc' | 'desc';
+      }
     >({
       query: (params) => ({ url: '/users', params }),
       transformResponse: (res: ApiSuccessResponse<AdminUser[]>) => ({
@@ -35,7 +42,13 @@ export const usersApi = baseApi.injectEndpoints({
     }),
     getMyManagerRequests: builder.query<
       { items: ManagerChangeRequestItem[]; pagination: PaginationMeta },
-      { page?: number; limit?: number }
+      {
+        page?: number;
+        limit?: number;
+        size?: number;
+        sortBy?: 'createdAt' | 'status';
+        sortOrder?: 'asc' | 'desc';
+      }
     >({
       query: (params) => ({ url: '/manager-change-requests', params }),
       transformResponse: (res: ApiSuccessResponse<ManagerChangeRequestItem[]>) => ({
@@ -46,7 +59,14 @@ export const usersApi = baseApi.injectEndpoints({
     }),
     listManagerRequests: builder.query<
       { items: ManagerChangeRequestItem[]; pagination: PaginationMeta },
-      { page?: number; limit?: number; status?: string }
+      {
+        page?: number;
+        limit?: number;
+        size?: number;
+        status?: string;
+        sortBy?: 'createdAt' | 'status';
+        sortOrder?: 'asc' | 'desc';
+      }
     >({
       query: (params) => ({ url: '/manager-change-requests', params }),
       transformResponse: (res: ApiSuccessResponse<ManagerChangeRequestItem[]>) => ({
@@ -68,12 +88,12 @@ export const usersApi = baseApi.injectEndpoints({
       { id: string; decision: 'Approved' | 'Rejected'; comment?: string }
     >({
       query: ({ id, ...body }) => ({
-        url: `/manager-change-requests/${id}/decide`,
+        url: `/manager-change-requests/${id}/decision`,
         method: 'POST',
         body,
       }),
       transformResponse: (res: ApiSuccessResponse<ManagerChangeRequestItem>) => res.data,
-      invalidatesTags: ['ManagerRequests', 'Users', 'Auth'],
+      invalidatesTags: ['ManagerRequests', 'Users', 'Auth', 'Notifications'],
     }),
   }),
 });

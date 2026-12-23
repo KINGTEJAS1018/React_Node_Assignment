@@ -33,7 +33,15 @@ export const auditApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     listAuditEntries: builder.query<
       { items: AuditLogRow[]; pagination: PaginationMeta },
-      { page?: number; limit?: number; entityType?: string; action?: string }
+      {
+        page?: number;
+        limit?: number;
+        entityType?: string;
+        action?: string;
+        search?: string;
+        sortBy?: 'createdAt' | 'action';
+        sortOrder?: 'asc' | 'desc';
+      }
     >({
       query: (params) => ({ url: '/audit', params }),
       transformResponse: (res: ApiSuccessResponse<AuditLogRow[]>) => ({
@@ -52,6 +60,9 @@ export const auditApi = baseApi.injectEndpoints({
         startDate?: string;
         endDate?: string;
         search?: string;
+        employeeId?: string;
+        sortBy?: 'createdAt' | 'requestNumber' | 'status' | 'type';
+        sortOrder?: 'asc' | 'desc';
       }
     >({
       query: (params) => ({ url: '/requests/all', params }),

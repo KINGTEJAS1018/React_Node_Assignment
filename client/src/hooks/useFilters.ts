@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { useDebounce } from './useDebounce';
 
 export function useFilters<T extends Record<string, string>>(initialFilters: T) {
@@ -13,13 +13,6 @@ export function useFilters<T extends Record<string, string>>(initialFilters: T) 
   const resetFilters = useCallback(() => {
     setSearch('');
     setFilters(initialFilters);
-  }, [initialFilters]);
-
-  useEffect(() => {
-    return () => {
-      setSearch('');
-      setFilters(initialFilters);
-    };
   }, [initialFilters]);
 
   return {

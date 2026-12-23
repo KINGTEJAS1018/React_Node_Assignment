@@ -96,7 +96,7 @@ export const DashboardPage: React.FC = () => {
           to="/requests"
           ctaLabel="Open Requests"
         />
-        {['Manager', 'HR', 'Admin'].includes(user.role) && (
+        {['Manager', 'HR'].includes(user.role) && (
           <QuickActionCard
             title="Approval Inbox"
             description="Review pending requests waiting for your action."
