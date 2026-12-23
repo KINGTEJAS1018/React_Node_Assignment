@@ -8,6 +8,7 @@ import { validateEmail, validatePassword } from '../utils/validation';
 import { FormField } from '../components/molecules/FormField';
 import { PasswordField } from '../components/molecules/PasswordField';
 import { Button } from '../components/atoms/Button';
+import { AuthLayout } from '../components/organisms/AuthLayout';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -51,8 +52,9 @@ export const LoginPage: React.FC = () => {
   }
 
   return (
-    <section className="card card-narrow">
-      <h1>Login</h1>
+    <AuthLayout>
+      <h1>Welcome back</h1>
+      <p>Sign in to continue.</p>
       <form onSubmit={handleSubmit} noValidate>
         <FormField
           id="login-email"
@@ -76,12 +78,12 @@ export const LoginPage: React.FC = () => {
           placeholder="Enter password"
         />
         <Button type="submit" disabled={isLoading || !isFormValid}>
-          {isLoading ? 'Signing in...' : 'Sign In'}
+          {isLoading ? 'Signing in...' : 'Sign in'}
         </Button>
       </form>
       <p>
-        Don&apos;t have an account? <Link to="/register">Register</Link>
+        New here? <Link to="/register">Create an account</Link>
       </p>
-    </section>
+    </AuthLayout>
   );
 };

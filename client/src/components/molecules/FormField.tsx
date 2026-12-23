@@ -17,7 +17,7 @@ export const FormField: React.FC<FormFieldProps> = ({
       <label className="form-label" htmlFor={id}>
         {label}
       </label>
-      <Input id={id} {...inputProps} />
+      <Input id={id} aria-invalid={error ? true : undefined} {...inputProps} />
       {error && (
         <div className="form-error" role="alert">
           {error}

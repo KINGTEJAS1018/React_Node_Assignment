@@ -38,15 +38,17 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {user.role === 'Employee' && (
-        <div className="grid-3">
+        <div className="kpi-grid">
           <StatCard
             label="Pending Requests"
             value={counts.Pending || 0}
             subtitle="Active requests in progress"
+            accent="amber"
           />
           {data?.leaveBalance && <LeaveBalanceCard balance={data.leaveBalance} />}
           <StatCard
             label="Approved Requests"
+            accent="green"
             value={counts.Approved || 0}
             subtitle="Completed approvals"
           />
@@ -54,7 +56,7 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {user.role === 'Manager' && (
-        <div className="grid-3">
+        <div className="kpi-grid">
           <StatCard
             label="Pending Approvals"
             value={data?.pendingApprovalsCount ?? 0}
@@ -70,7 +72,7 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {(user.role === 'HR' || user.role === 'Admin') && (
-        <div className="grid-3">
+        <div className="kpi-grid">
           <StatCard
             label="Total Requests"
             value={data?.totalRequests ?? 0}
@@ -89,7 +91,7 @@ export const DashboardPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid-3">
+      <div className="kpi-grid">
         <QuickActionCard
           title="My Requests"
           description="Raise a Leave, WFH, or Expense request."

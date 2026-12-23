@@ -21,6 +21,7 @@ import { CreateRequestPayload } from '../types/request.types';
 import { LeaveBalanceCard } from '../components/molecules/LeaveBalanceCard';
 import { Pagination } from '../components/molecules/Pagination';
 import { FilterBar } from '../components/molecules/FilterBar';
+import { TypeChip } from '../components/molecules/TypeChip';
 import { StatusBadge } from '../components/molecules/StatusBadge';
 import { SkeletonLoader } from '../components/atoms/SkeletonLoader';
 import { EmptyState } from '../components/molecules/EmptyState';
@@ -212,7 +213,7 @@ export const RequestsPage: React.FC = () => {
                   {items.map((req) => (
                     <tr key={req.id}>
                       <td>
-                        <strong>#{req.requestNumber}</strong> {req.type}
+                        <strong>#{req.requestNumber}</strong> <TypeChip type={req.type} />
                       </td>
                       <td>
                         {req.type === 'Expense Claim'

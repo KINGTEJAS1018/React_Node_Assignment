@@ -15,5 +15,5 @@ const STATUS_VARIANT: Record<
 };
 
 export const StatusBadge: React.FC<{ status: RequestStatus }> = ({ status }) => {
-  return <Badge variant={STATUS_VARIANT[status]}>{status}</Badge>;
+  return <Badge variant={STATUS_VARIANT[status]} dot>{status}</Badge>;
 };

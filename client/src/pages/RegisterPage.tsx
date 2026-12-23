@@ -16,6 +16,8 @@ import {
 import { FormField } from '../components/molecules/FormField';
 import { PasswordField } from '../components/molecules/PasswordField';
 import { Button } from '../components/atoms/Button';
+import { AuthLayout } from '../components/organisms/AuthLayout';
+import { PasswordStrength } from '../components/molecules/PasswordStrength';
 
 export const RegisterPage: React.FC = () => {
   const [name, setName] = useState('');
@@ -123,8 +125,9 @@ export const RegisterPage: React.FC = () => {
   }
 
   return (
-    <section className="card card-narrow">
-      <h1>Register</h1>
+    <AuthLayout>
+      <h1>Create your account</h1>
+      <p>New accounts start as Employees. An Admin assigns your manager and role.</p>
       <form onSubmit={handleSubmit} noValidate>
         <FormField
           id="register-name"
@@ -177,6 +180,7 @@ export const RegisterPage: React.FC = () => {
           error={errors.password}
           placeholder="At least 6 characters"
         />
+        <PasswordStrength password={password} />
         <PasswordField
           id="register-confirm-password"
           label="Confirm Password"
@@ -196,8 +200,8 @@ export const RegisterPage: React.FC = () => {
         </Button>
       </form>
       <p>
-        Already have an account? <Link to="/login">Login</Link>
+        Already registered? <Link to="/login">Sign in</Link>
       </p>
-    </section>
+    </AuthLayout>
   );
 };

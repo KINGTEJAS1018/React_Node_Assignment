@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { User, UserRole } from '../../types/auth.types';
 import { Badge } from '../atoms/Badge';
+import { LogoMark } from '../atoms/LogoMark';
+import { ThemeToggle } from '../molecules/ThemeToggle';
 import { Button } from '../atoms/Button';
 import { NotificationBell } from './NotificationBell';
 
@@ -57,19 +59,9 @@ export const NavBar: React.FC<NavBarProps> = ({ user, onLogout }) => {
       <div className="navbar-top-row">
         <div className="navbar-left">
           <NavLink to="/" className="navbar-brand">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect width="24" height="24" rx="6" fill="#7080F3" />
-              <path
-                d="M7 12.5L10.5 16L17.5 8.5"
-                stroke="#FFFFFF"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <LogoMark />
             <span>ApproveIt</span>
           </NavLink>
-          <span className="navbar-version">Workflow Engine v1.0</span>
         </div>
 
         <button
@@ -107,12 +99,13 @@ export const NavBar: React.FC<NavBarProps> = ({ user, onLogout }) => {
       </nav>
 
       <div className={`navbar-right ${menuOpen ? 'navbar-links-open' : ''}`.trim()}>
+        <ThemeToggle />
         {user ? (
           <>
             <NotificationBell />
             <span className="navbar-user">
               <span className="avatar">{getInitials(user.name)}</span>
-              <span>{user.name}</span>
+              <span className="navbar-user-name">{user.name}</span>
               <Badge variant="info">{user.role}</Badge>
             </span>
             <Button type="button" variant="secondary" onClick={onLogout}>

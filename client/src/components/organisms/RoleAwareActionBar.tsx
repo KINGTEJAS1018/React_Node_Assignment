@@ -33,7 +33,7 @@ export const RoleAwareActionBar: React.FC<RoleAwareActionBarProps> = ({
   }
 
   return (
-    <div className="pagination-controls" aria-label="Request actions">
+    <div className="action-bar" aria-label="Request actions">
       {permissions.canApprove && (
         <Button type="button" disabled={isBusy} onClick={onApprove}>
           Approve

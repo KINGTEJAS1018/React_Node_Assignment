@@ -16,7 +16,7 @@ export const QuickActionCard: React.FC<QuickActionCardProps> = ({
   ctaLabel,
 }) => {
   return (
-    <div className="card">
+    <div className="card quick-action">
       <strong>{title}</strong>
       <p className="page-meta">{description}</p>
       <Link to={to}>

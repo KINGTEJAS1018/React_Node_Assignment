@@ -12,15 +12,15 @@ export const LeaveBalanceCard: React.FC<LeaveBalanceCardProps> = ({ balance }) =
   const availPct = Math.max(0, 100 - pendingPct);
 
   return (
-    <div className="card">
+    <div className="card stat-card stat-card-green">
       <div className="page-meta">Leave balance</div>
       <div className="kpi-value">{available} days</div>
-      <div className="page-meta">
-        Total: {total} • Pending: {pending} • Available: {available}
-      </div>
       <div className="balance-bar" aria-label="Leave balance breakdown">
         <div className="balance-bar-pending" style={{ width: `${pendingPct}%` }} />
         <div className="balance-bar-available" style={{ width: `${availPct}%` }} />
+      </div>
+      <div className="balance-legend">
+        Total: {total} • Pending: {pending} • Available: {available}
       </div>
     </div>
   );

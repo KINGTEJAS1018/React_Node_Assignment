@@ -29,7 +29,9 @@ export const AuditTimeline: React.FC<AuditTimelineProps> = ({ entries }) => {
                   Acted on behalf of {entry.onBehalfOfName}
                 </div>
               )}
-              {entry.comment && <div className="page-meta">Comment: &ldquo;{entry.comment}&rdquo;</div>}
+              {entry.comment && (
+                <div className="comment-bubble">Comment: &ldquo;{entry.comment}&rdquo;</div>
+              )}
             </li>
           ))}
         </ul>

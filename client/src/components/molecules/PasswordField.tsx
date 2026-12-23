@@ -23,6 +23,7 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
         <Input
           id={id}
           type={visible ? 'text' : 'password'}
+          aria-invalid={error ? true : undefined}
           {...inputProps}
         />
         <button

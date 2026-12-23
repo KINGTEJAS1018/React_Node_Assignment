@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { RequestItem } from '../../types/request.types';
+import { TypeChip } from '../molecules/TypeChip';
 import { StatusBadge } from '../molecules/StatusBadge';
 
 interface RecentRequestsListProps {
@@ -33,7 +34,7 @@ export const RecentRequestsList: React.FC<RecentRequestsListProps> = ({
                 <tr key={r.id}>
                   <td>
                     <Link to={`/requests/${r.id}`}>
-                      <strong>#{r.requestNumber}</strong> {r.type}
+                      <strong>#{r.requestNumber}</strong> <TypeChip type={r.type} />
                     </Link>
                   </td>
                   <td>{r.ownerName || 'Employee'}</td>

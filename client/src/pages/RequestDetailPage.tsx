@@ -248,17 +248,30 @@ export const RequestDetailPage: React.FC = () => {
         </div>
 
         <div>
-          <strong>Workflow Steps</strong>
-          {request.steps.map((step, i) => (
-            <div key={step.order} className="page-meta">
-              Step {step.order}: {step.approverName || step.approverRole || 'Manager'} —{' '}
-              <strong>{step.status}</strong>
-              {i === request.currentStepIndex && request.status === 'Pending'
-                ? ' (Current)'
-                : ''}
-              {step.escalated ? ' • Escalated' : ''}
-            </div>
-          ))}
+          <strong>Approval chain</strong>
+          <ol className="stepper">
+            {request.steps.map((step, i) => {
+              const isCurrent = i === request.currentStepIndex && request.status === 'Pending';
+              const state = isCurrent
+                ? 'current'
+                : step.status === 'Approved'
+                  ? 'done'
+                  : step.status === 'Rejected'
+                    ? 'failed'
+                    : '';
+              return (
+                <li key={step.order} className={`stepper-step ${state}`.trim()}>
+                  <span className="stepper-dot">{state === 'done' ? '✓' : step.order}</span>
+                  <div className="stepper-label">
+                    Step {step.order}: {step.approverName || step.approverRole || 'Manager'} —{' '}
+                    <strong>{step.status}</strong>
+                    {isCurrent ? ' (Current)' : ''}
+                    {step.escalated ? ' • Escalated' : ''}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
         </div>
 
         <RoleAwareActionBar
