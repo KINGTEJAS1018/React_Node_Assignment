@@ -68,20 +68,29 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const token = getToken();
-    if (!token) return;
+    if (!token) {
+      dispatch(setRestoring(false));
+      return;
+    }
 
+    let cancelled = false;
     dispatch(setRestoring(true));
     const req = triggerGetMe();
     req
       .unwrap()
       .then((me) => {
-        dispatch(setCredentials({ user: me }));
+        if (!cancelled) {
+          dispatch(setCredentials({ user: me }));
+        }
       })
       .catch(() => {
-        dispatch(clearCredentials());
+        if (!cancelled) {
+          dispatch(clearCredentials());
+        }
       });
 
     return () => {
+      cancelled = true;
       req.abort();
     };
   }, [dispatch, triggerGetMe]);

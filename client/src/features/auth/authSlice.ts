@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { User } from '../../types/auth.types';
-import { clearToken, setToken } from '../../utils/tokenHelper';
+import { clearToken, getToken, setToken } from '../../utils/tokenHelper';
 
 interface AuthState {
   user: User | null;
@@ -11,7 +11,7 @@ interface AuthState {
 const initialState: AuthState = {
   user: null,
   isAuthenticated: false,
-  isRestoring: false,
+  isRestoring: Boolean(getToken()),
 };
 
 const authSlice = createSlice({

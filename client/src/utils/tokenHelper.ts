@@ -1,13 +1,28 @@
-let authToken: string | null = null;
+const TOKEN_KEY = 'approveit_token';
+let memoryFallback: string | null = null;
 
 export function getToken(): string | null {
-  return authToken;
+  try {
+    return sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return memoryFallback;
+  }
 }
 
 export function setToken(token: string): void {
-  authToken = token;
+  memoryFallback = token;
+  try {
+    sessionStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // Fallback already stored in memory
+  }
 }
 
 export function clearToken(): void {
-  authToken = null;
+  memoryFallback = null;
+  try {
+    sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Fallback already cleared
+  }
 }
