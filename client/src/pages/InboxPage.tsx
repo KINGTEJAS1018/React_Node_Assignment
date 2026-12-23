@@ -9,6 +9,7 @@ import { StatusBadge } from '../components/molecules/StatusBadge';
 import { SkeletonLoader } from '../components/atoms/SkeletonLoader';
 import { EmptyState } from '../components/molecules/EmptyState';
 import { ErrorState } from '../components/molecules/ErrorState';
+import { RequestTypeIcon } from '../components/atoms/RequestTypeIcon';
 import { Button } from '../components/atoms/Button';
 
 const INITIAL_FILTERS = { type: '' };
@@ -98,6 +99,7 @@ export const InboxPage: React.FC = () => {
                 {items.map((req) => (
                   <tr key={req.id}>
                     <td>
+                      <RequestTypeIcon type={req.type} />
                       <strong>#{req.requestNumber}</strong> {req.type}
                     </td>
                     <td>{req.ownerName || 'Employee'}</td>

@@ -27,6 +27,7 @@ import { EmptyState } from '../components/molecules/EmptyState';
 import { ErrorState } from '../components/molecules/ErrorState';
 import { RequestForm } from '../components/organisms/RequestForm';
 import { ManagerRequestForm } from '../components/organisms/ManagerRequestForm';
+import { RequestTypeIcon } from '../components/atoms/RequestTypeIcon';
 import { Button } from '../components/atoms/Button';
 
 const INITIAL_FILTERS = { status: '', type: '' };
@@ -212,6 +213,7 @@ export const RequestsPage: React.FC = () => {
                   {items.map((req) => (
                     <tr key={req.id}>
                       <td>
+                        <RequestTypeIcon type={req.type} />
                         <strong>#{req.requestNumber}</strong> {req.type}
                       </td>
                       <td>
