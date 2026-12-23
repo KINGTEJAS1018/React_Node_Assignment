@@ -22,24 +22,34 @@ This guide provides step-by-step manual test cases, boundary/edge cases, expecte
      ```env
      VITE_API_BASE_URL=http://localhost:5000/api/v1
      ```
-2. **Start MongoDB, Seed Demo Accounts, and Start Apps:**
+2. **Populate the Database (Seed Script) & Start Apps:**
    ```bash
-   # Terminal 1 (Backend)
+   # Step 1: Ensure MongoDB is running (e.g. Docker: docker run -d -p 27017:27017 --name approveit-mongo mongo:8)
+   # Step 2: Run the seed script from server/ (idempotent — safe to re-run anytime)
    cd server
+   npm install
    npm run seed
    npm run dev
 
    # Terminal 2 (Frontend)
    cd client
+   npm install
    npm run dev
    ```
+   When `npm run seed` succeeds, it prints:
+   `Seeded 17 accounts (1 Admin, 3 HRs, 3 Managers, 10 Employees; password: Test@1234) and 3 default workflows.`
+
 3. **Seeded Accounts (Password for all: `Test@1234`):**
-   - `admin@approveit.test` (Admin)
-   - `hr@approveit.test` (HR)
-   - `manager1@approveit.test` (Manager, reports to HR, 20 days balance)
-   - `manager2@approveit.test` (Manager, reports to HR, 20 days balance)
-   - `employee1@approveit.test`, `employee2@approveit.test` (Employee, reports to `manager1`, 20 days balance)
-   - `employee3@approveit.test`, `employee4@approveit.test` (Employee, reports to `manager2`, 20 days balance)
+   - **1 Admin:** `admin@approveit.test`
+   - **3 HRs:** `hr@approveit.test`, `hr2@approveit.test`, `hr3@approveit.test` (20 days balance)
+   - **3 Managers:**
+     - `manager1@approveit.test` (reports to `hr@approveit.test`, 20 days balance)
+     - `manager2@approveit.test` (reports to `hr2@approveit.test`, 20 days balance)
+     - `manager3@approveit.test` (reports to `hr3@approveit.test`, 20 days balance)
+   - **10 Employees (20 days balance each):**
+     - Reporting to `manager1`: `employee1@approveit.test` .. `employee4@approveit.test`
+     - Reporting to `manager2`: `employee5@approveit.test` .. `employee7@approveit.test`
+     - Reporting to `manager3`: `employee8@approveit.test` .. `employee10@approveit.test`
 
 ---
 

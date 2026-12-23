@@ -72,7 +72,7 @@ cp client/.env.example client/.env
 ```bash
 cd server
 npm install
-npm run seed   # Optional: seeds the 8 demo accounts (password: Test@1234) and 3 workflows
+npm run seed   # Seeds 17 accounts (1 Admin, 3 HRs, 3 Managers, 10 Employees; password: Test@1234) and 3 workflows
 npm run dev
 ```
 Wait for `Server listening on port 5000`. Swagger API documentation is available at `http://localhost:5000/api-docs`.
