@@ -112,4 +112,57 @@ describe('LoginPage', () => {
       expect(store.getState().auth.user?.email).toBe('alice@example.com');
     });
   });
+
+  it('shows the in-progress label and disables submit while signing in', () => {
+    (useLoginMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: true }]);
+    renderLogin();
+    expect(screen.getByRole('button', { name: 'Signing in...' })).toBeDisabled();
+  });
+
+  it('does not call the API and shows errors when submitted empty', () => {
+    const loginFn = jest.fn();
+    (useLoginMutation as jest.Mock).mockReturnValue([loginFn, { isLoading: false }]);
+    renderLogin();
+    fireEvent.submit(screen.getByRole('button', { name: /sign in/i }).closest('form')!);
+    expect(loginFn).not.toHaveBeenCalled();
+    expect(screen.getByText('Email is required')).toBeInTheDocument();
+    expect(screen.getByText('Password is required')).toBeInTheDocument();
+  });
+
+  it('validates the password on blur', () => {
+    (useLoginMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }]);
+    renderLogin();
+    fireEvent.blur(screen.getByLabelText('Password'));
+    expect(screen.getByText('Password is required')).toBeInTheDocument();
+  });
+
+  it('keeps the form without field errors when the failure has no details', async () => {
+    const unwrap = jest.fn().mockRejectedValue({ status: 500 });
+    const loginFn = jest.fn().mockReturnValue({ unwrap });
+    (useLoginMutation as jest.Mock).mockReturnValue([loginFn, { isLoading: false }]);
+    const { store } = renderLogin();
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: ' alice@example.com ' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    await waitFor(() => expect(unwrap).toHaveBeenCalled());
+    expect(loginFn).toHaveBeenCalledWith({ email: 'alice@example.com', password: 'password123' });
+    expect(store.getState().auth.isAuthenticated).toBe(false);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('ignores server details for unknown fields', async () => {
+    const unwrap = jest.fn().mockRejectedValue({
+      data: { error: { details: [{ field: 'other', message: 'Other error' }] } },
+    });
+    (useLoginMutation as jest.Mock).mockReturnValue([
+      jest.fn().mockReturnValue({ unwrap }),
+      { isLoading: false },
+    ]);
+    renderLogin();
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'alice@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    await waitFor(() => expect(unwrap).toHaveBeenCalled());
+    expect(screen.queryByText('Other error')).not.toBeInTheDocument();
+  });
 });

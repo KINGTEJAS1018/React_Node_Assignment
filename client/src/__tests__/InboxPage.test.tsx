@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { InboxPage } from '../pages/InboxPage';
 import { useGetInboxQuery } from '../features/requests/requestsApi';
@@ -70,5 +70,66 @@ describe('InboxPage', () => {
     expect(screen.getByText('Failed to load inbox.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it('renders expense rows, empty state, pagination, debounced search and reset', () => {
+    jest.useFakeTimers();
+    try {
+      (useGetInboxQuery as jest.Mock).mockReturnValue({
+        isLoading: false,
+        data: {
+          items: [
+            {
+              id: 'r2',
+              requestNumber: 7,
+              type: 'Expense Claim',
+              status: 'Pending',
+              category: 'Travel',
+              amount: 900,
+              currentStepIndex: 1,
+              steps: [{ order: 1 }, { order: 2 }],
+            },
+          ],
+          pagination: { page: 1, limit: 10, total: 1, totalPages: 2 },
+        },
+      });
+      render(
+        <MemoryRouter>
+          <InboxPage />
+        </MemoryRouter>
+      );
+      expect(screen.getByText('Travel — ₹900')).toBeInTheDocument();
+      expect(screen.getByRole('cell', { name: 'Employee' })).toBeInTheDocument();
+      expect(screen.getByText('Step 2 of 2')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      expect(useGetInboxQuery).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+
+      fireEvent.change(screen.getByPlaceholderText('Search reason or category...'), {
+        target: { value: 'cab' },
+      });
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(useGetInboxQuery).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: 'cab', page: 1 })
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(screen.getByPlaceholderText('Search reason or category...')).toHaveValue('');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows empty state with zero total when no data', () => {
+    (useGetInboxQuery as jest.Mock).mockReturnValue({ isLoading: false, data: undefined });
+    render(
+      <MemoryRouter>
+        <InboxPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('All caught up')).toBeInTheDocument();
+    expect(screen.getByText('Pending Items (0)')).toBeInTheDocument();
   });
 });

@@ -31,4 +31,27 @@ describe('HealthPage', () => {
     render(<HealthPage />);
     expect(screen.getByText('DOWN')).toBeInTheDocument();
   });
+
+  it('shows DOWN badges per component when degraded', () => {
+    (useGetHealthQuery as jest.Mock).mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { status: 'DOWN', server: 'UP', database: 'DOWN', timestamp: '' },
+    });
+    render(<HealthPage />);
+    expect(screen.getByText(/Overall Status/)).toHaveTextContent('DOWN');
+    expect(screen.getByText(/Server:/)).toHaveTextContent('UP');
+    expect(screen.getByText(/Database:/)).toHaveTextContent('DOWN');
+  });
+
+  it('shows DOWN overall with a down server when data is present but the query errored', () => {
+    (useGetHealthQuery as jest.Mock).mockReturnValue({
+      isLoading: false,
+      isError: true,
+      data: { status: 'UP', server: 'DOWN', database: 'UP', timestamp: '' },
+    });
+    render(<HealthPage />);
+    expect(screen.getByText(/Overall Status/)).toHaveTextContent('DOWN');
+    expect(screen.getByText(/Server:/)).toHaveTextContent('DOWN');
+  });
 });

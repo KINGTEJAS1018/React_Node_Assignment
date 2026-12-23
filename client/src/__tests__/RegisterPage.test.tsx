@@ -136,4 +136,121 @@ describe('RegisterPage', () => {
       expect(store.getState().auth.user?.role).toBe('Employee');
     });
   });
+
+  const fillValid = () => {
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Bob' } });
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'bob@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'secret123' } });
+  };
+
+  it('shows the in-progress label while creating the account', () => {
+    (useRegisterMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: true }]);
+    renderRegister();
+    expect(screen.getByRole('button', { name: 'Creating account...' })).toBeDisabled();
+  });
+
+  it('shows an availability status and disables submit while checking the email', () => {
+    (useRegisterMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }]);
+    (useLazyCheckEmailQuery as jest.Mock).mockReturnValue([jest.fn(), { isFetching: true }]);
+    renderRegister();
+    fillValid();
+    expect(screen.getByRole('status')).toHaveTextContent('Checking email availability...');
+    expect(screen.getByRole('button', { name: /create account/i })).toBeDisabled();
+  });
+
+  it('shows a sync error on email blur without calling the availability check', () => {
+    const checkFn = jest.fn();
+    (useRegisterMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }]);
+    (useLazyCheckEmailQuery as jest.Mock).mockReturnValue([checkFn, { isFetching: false }]);
+    renderRegister();
+    fireEvent.blur(screen.getByLabelText(/email/i));
+    expect(screen.getByText('Email is required')).toBeInTheDocument();
+    expect(checkFn).not.toHaveBeenCalled();
+  });
+
+  it('clears the email error when the address is available and tolerates check failures', async () => {
+    const checkFn = jest
+      .fn()
+      .mockReturnValueOnce({ unwrap: jest.fn().mockResolvedValue({ available: false }) })
+      .mockReturnValueOnce({ unwrap: jest.fn().mockResolvedValue({ available: true }) })
+      .mockReturnValue({ unwrap: jest.fn().mockRejectedValue(new Error('net')) });
+    (useRegisterMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }]);
+    (useLazyCheckEmailQuery as jest.Mock).mockReturnValue([checkFn, { isFetching: false }]);
+    renderRegister();
+    const email = screen.getByLabelText(/email/i);
+
+    fireEvent.change(email, { target: { value: ' bob@example.com ' } });
+    fireEvent.blur(email);
+    expect(await screen.findByText('Email is already registered')).toBeInTheDocument();
+    expect(checkFn).toHaveBeenCalledWith('bob@example.com');
+
+    fireEvent.blur(email);
+    await waitFor(() =>
+      expect(screen.queryByText('Email is already registered')).not.toBeInTheDocument()
+    );
+
+    fireEvent.blur(email);
+    await waitFor(() => expect(checkFn).toHaveBeenCalledTimes(3));
+    expect(screen.queryByText('Email is already registered')).not.toBeInTheDocument();
+  });
+
+  it('does not submit when the form is invalid', () => {
+    const registerFn = jest.fn();
+    (useRegisterMutation as jest.Mock).mockReturnValue([registerFn, { isLoading: false }]);
+    renderRegister();
+    fireEvent.submit(screen.getByRole('button', { name: /create account/i }).closest('form')!);
+    expect(registerFn).not.toHaveBeenCalled();
+    expect(screen.getByText('Email is required')).toBeInTheDocument();
+    expect(screen.getByText('Name must be at least 2 characters')).toBeInTheDocument();
+  });
+
+  it('does not submit when the email is known to be taken', async () => {
+    const registerFn = jest.fn();
+    (useRegisterMutation as jest.Mock).mockReturnValue([registerFn, { isLoading: false }]);
+    (useLazyCheckEmailQuery as jest.Mock).mockReturnValue([
+      jest.fn().mockReturnValue({ unwrap: jest.fn().mockResolvedValue({ available: false }) }),
+      { isFetching: false },
+    ]);
+    renderRegister();
+    fillValid();
+    fireEvent.blur(screen.getByLabelText(/email/i));
+    await screen.findByText('Email is already registered');
+    fireEvent.submit(screen.getByRole('button', { name: /create account/i }).closest('form')!);
+    expect(registerFn).not.toHaveBeenCalled();
+  });
+
+  it('revalidates confirm password when the password is blurred', () => {
+    (useRegisterMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }]);
+    renderRegister();
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'other' } });
+    fireEvent.blur(screen.getByLabelText('Password'));
+    expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
+  });
+
+  it('trims input and ignores failures without details or with unknown fields', async () => {
+    const unwrap = jest
+      .fn()
+      .mockRejectedValueOnce({ status: 500 })
+      .mockRejectedValueOnce({ data: { error: { details: [{ field: 'x', message: 'Nope' }] } } });
+    const registerFn = jest.fn().mockReturnValue({ unwrap });
+    (useRegisterMutation as jest.Mock).mockReturnValue([registerFn, { isLoading: false }]);
+    const { store } = renderRegister();
+    fillValid();
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: ' Bob ' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await waitFor(() => expect(unwrap).toHaveBeenCalledTimes(1));
+    expect(registerFn).toHaveBeenCalledWith({
+      name: 'Bob',
+      email: 'bob@example.com',
+      password: 'secret123',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await waitFor(() => expect(unwrap).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Nope')).not.toBeInTheDocument();
+    expect(store.getState().auth.isAuthenticated).toBe(false);
+  });
 });

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
@@ -142,5 +142,90 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Total Requests')).toBeInTheDocument();
     expect(screen.getByText('48')).toBeInTheDocument();
     expect(screen.getByText('25')).toBeInTheDocument();
+  });
+
+  describe('role variants and states', () => {
+    const makeStore = (role: string | null, name = 'Sam Lee') => {
+      const store = configureStore({ reducer: { auth: authReducer } });
+      if (role) {
+        store.dispatch(
+          setCredentials({
+            user: {
+              id: 'x1',
+              name,
+              email: 'x@example.com',
+              role,
+              managerId: null,
+              leaveBalance: 20,
+              isActive: true,
+              createdAt: '',
+            } as never,
+          })
+        );
+      }
+      return store;
+    };
+    const renderAs = (role: string | null, query: Record<string, unknown>, name?: string) => {
+      (useGetDashboardQuery as jest.Mock).mockReturnValue({ isLoading: false, ...query });
+      return render(
+        <Provider store={makeStore(role, name)}>
+          <MemoryRouter>
+            <DashboardPage />
+          </MemoryRouter>
+        </Provider>
+      );
+    };
+
+    it('renders nothing when there is no user', () => {
+      const { container } = renderAs(null, { data: undefined });
+      expect(container).toBeEmptyDOMElement();
+    });
+
+    it('shows skeleton while loading', () => {
+      renderAs('Employee', { isLoading: true });
+      expect(screen.queryByText(/Welcome/)).not.toBeInTheDocument();
+    });
+
+    it('shows error state with retry', () => {
+      const refetch = jest.fn();
+      renderAs('Employee', { isError: true, refetch });
+      expect(screen.getByText('Failed to load dashboard.')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+      expect(refetch).toHaveBeenCalled();
+    });
+
+    it('falls back to zero values for an employee without data', () => {
+      renderAs('Employee', { data: undefined });
+      expect(screen.getByText(/Good day, Sam/)).toHaveTextContent('0 days available');
+      expect(screen.getAllByText('0')).toHaveLength(2);
+      expect(screen.queryByText('Approval Inbox')).not.toBeInTheDocument();
+      expect(screen.queryByText('Audit Explorer')).not.toBeInTheDocument();
+      expect(screen.getByText('Recent Requests')).toBeInTheDocument();
+    });
+
+    it('falls back to zero values for a manager without data and shows the inbox link', () => {
+      renderAs('Manager', { data: undefined });
+      expect(screen.getByText('Pending Approvals')).toBeInTheDocument();
+      expect(screen.getAllByText('0')).toHaveLength(2);
+      expect(screen.getByRole('link', { name: /Open Inbox/ })).toHaveAttribute('href', '/inbox');
+      expect(screen.queryByText('Audit Explorer')).not.toBeInTheDocument();
+    });
+
+    it('shows HR quick actions without workflow management and zero fallbacks', () => {
+      renderAs('HR', { data: undefined });
+      expect(screen.getAllByText('0')).toHaveLength(3);
+      expect(screen.getByRole('link', { name: /Open Audit/ })).toHaveAttribute('href', '/audit');
+      expect(screen.queryByText('Workflows & Users')).not.toBeInTheDocument();
+    });
+
+    it('shows all admin quick actions', () => {
+      renderAs('Admin', { data: undefined });
+      expect(screen.getByRole('link', { name: /Open Inbox/ })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Open Audit/ })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Manage Workflows/ })).toHaveAttribute(
+        'href',
+        '/workflows'
+      );
+    });
   });
 });

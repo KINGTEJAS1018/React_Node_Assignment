@@ -121,4 +121,52 @@ describe('baseApi centralized token & error handling', () => {
     await store.dispatch(notificationsApi.endpoints.markNotificationRead.initiate('n1'));
     await store.dispatch(notificationsApi.endpoints.markAllNotificationsRead.initiate());
   });
+
+  it('falls back to status-based message when error body has no message', async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response(JSON.stringify({}), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    ) as jest.Mock;
+
+    await store.dispatch(authApi.endpoints.getMe.initiate(undefined, { forceRefetch: true }));
+    expect(store.getState().ui.toasts.some((t) => t.message === 'Request failed (500)')).toBe(true);
+  });
+
+  it('reports a network error when fetch rejects', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new TypeError('offline')) as jest.Mock;
+
+    await store.dispatch(authApi.endpoints.getMe.initiate(undefined, { forceRefetch: true }));
+    expect(store.getState().ui.toasts.some((t) => t.message === 'Network error')).toBe(true);
+  });
+
+  it('runs auth endpoints and unwraps their responses', async () => {
+    const user = { id: 'u1', name: 'A', email: 'a@b.co', role: 'Employee' };
+    global.fetch = jest.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : (input as Request).url;
+      let data: unknown = { user, token: 't' };
+      if (url.includes('/auth/me')) data = { user };
+      if (url.includes('check-email')) data = { available: true };
+      return new Response(JSON.stringify({ success: true, data }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as jest.Mock;
+
+    const reg = await store.dispatch(
+      authApi.endpoints.register.initiate({ name: 'A', email: 'a@b.co', password: 'secret1' } as never)
+    );
+    expect(reg).toMatchObject({ data: { user, token: 't' } });
+    const login = await store.dispatch(
+      authApi.endpoints.login.initiate({ email: 'a@b.co', password: 'secret1' })
+    );
+    expect(login).toMatchObject({ data: { token: 't' } });
+    const me = await store.dispatch(authApi.endpoints.getMe.initiate(undefined, { forceRefetch: true }));
+    expect(me.data).toEqual(user);
+    const chk = await store.dispatch(authApi.endpoints.checkEmail.initiate('a@b.co'));
+    expect(chk.data).toEqual({ available: true });
+    const out = await store.dispatch(authApi.endpoints.logout.initiate());
+    expect(out).not.toHaveProperty('error');
+  });
 });

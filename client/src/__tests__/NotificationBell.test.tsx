@@ -45,4 +45,39 @@ describe('NotificationBell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }));
     expect(markAllFn).toHaveBeenCalled();
   });
+
+  it('shows empty state without data and toggles the panel closed', () => {
+    (useListNotificationsQuery as jest.Mock).mockReturnValue({ data: undefined });
+    (useMarkNotificationReadMutation as jest.Mock).mockReturnValue([jest.fn()]);
+    (useMarkAllNotificationsReadMutation as jest.Mock).mockReturnValue([jest.fn()]);
+
+    render(<NotificationBell />);
+    const bell = screen.getByRole('button', { name: 'Notifications' });
+    fireEvent.click(bell);
+    expect(screen.getByText('No notifications.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark all read' })).toBeNull();
+    fireEvent.click(bell);
+    expect(screen.queryByText('No notifications.')).toBeNull();
+  });
+
+  it('hides mark-read for read items and shows at most six', () => {
+    (useListNotificationsQuery as jest.Mock).mockReturnValue({
+      data: {
+        unreadCount: 0,
+        items: Array.from({ length: 8 }, (_, i) => ({
+          id: `n${i}`,
+          title: `Title ${i}`,
+          message: 'm',
+          isRead: true,
+        })),
+      },
+    });
+    (useMarkNotificationReadMutation as jest.Mock).mockReturnValue([jest.fn()]);
+    (useMarkAllNotificationsReadMutation as jest.Mock).mockReturnValue([jest.fn()]);
+
+    render(<NotificationBell />);
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(screen.getAllByText(/^Title /)).toHaveLength(6);
+    expect(screen.queryByRole('button', { name: 'Mark read' })).toBeNull();
+  });
 });
